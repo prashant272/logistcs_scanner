@@ -6,6 +6,8 @@ const Pricing = require('../models/Pricing');
 const Plan = require('../models/Plan');
 const Location = require('../models/Location');
 const Enquiry = require('../models/Enquiry');
+const DelhiveryConfig = require('../models/DelhiveryConfig');
+const delhiveryService = require('../services/delhiveryService');
 const { triggerVendorBroadcast } = require('./enquiryController');
 
 // Check if query is explicitly in Devanagari Hindi or user asked for Hindi
@@ -129,7 +131,13 @@ Return ONLY a valid JSON object with the extracted fields (do not include markdo
 const getPortsByCountryFromDb = async (countryName, mode = 'sea') => {
     if (!countryName) return [];
     try {
-        const locType = (mode && mode.toLowerCase() === 'air') ? 'Airport' : 'Seaport';
+        let locType = 'Seaport';
+        if (mode && mode.toLowerCase() === 'air') {
+            locType = 'Airport';
+        } else if (mode && (mode.toLowerCase() === 'land' || mode.toLowerCase() === 'ptl' || mode.toLowerCase() === 'ftl')) {
+            locType = 'Land Port';
+        }
+
         const cleanCountry = countryName.trim();
 
         // 1. Fetch matching locations from DB
@@ -137,6 +145,14 @@ const getPortsByCountryFromDb = async (countryName, mode = 'sea') => {
             country: new RegExp(cleanCountry, 'i'),
             type: locType
         }).select('name code city').lean();
+
+        // Fallback for land if country doesn't have Land Port explicitly listed
+        if ((!allPorts || allPorts.length === 0) && locType === 'Land Port') {
+            allPorts = await Location.find({
+                country: new RegExp(cleanCountry, 'i'),
+                type: { $in: ['Land Port', 'Warehouse', 'Seaport'] }
+            }).select('name code city').lean();
+        }
 
         if (!allPorts || allPorts.length === 0) {
             return [];
@@ -154,7 +170,9 @@ const getPortsByCountryFromDb = async (countryName, mode = 'sea') => {
         // Major hubs prioritization list for premier trade lanes
         const majorHubKeywords = locType === 'Airport'
             ? ['delhi', 'mumbai', 'pvg', 'shanghai', 'bengaluru', 'chennai', 'hyderabad', 'dubai', 'dxb', 'guangzhou', 'beijing', 'frankfurt', 'chicago', 'los angeles', 'jfk', 'singapore']
-            : ['nhava sheva', 'jnpt', 'mundra', 'shanghai', 'ningbo', 'chennai', 'shenzhen', 'jebel ali', 'hazira', 'pipavav', 'qingdao', 'guangzhou', 'tianjin', 'cochin', 'kolkata', 'calcutta', 'rotterdam', 'hamburg'];
+            : (locType === 'Land Port'
+                ? ['delhi', 'bhiwandi', 'ahmedabad', 'pune', 'chennai', 'kolkata', 'agra', 'bhiwani', 'panipat', 'amritsar', 'jaipur', 'surat', 'ambala', 'panchkula', 'kurukshetra', 'rajpura', 'etah', 'puri']
+                : ['nhava sheva', 'jnpt', 'mundra', 'shanghai', 'ningbo', 'chennai', 'shenzhen', 'jebel ali', 'hazira', 'pipavav', 'qingdao', 'guangzhou', 'tianjin', 'cochin', 'kolkata', 'calcutta', 'rotterdam', 'hamburg']);
 
         const prioritized = [];
         for (const kw of majorHubKeywords) {
@@ -200,7 +218,7 @@ const fetchRankedVendorsForRoute = async (filterQuery = {}, limit = 12, skip = 0
         };
 
         let paidVendors = await User.find(paidQuery)
-            .select('name company city country services vendorTypes profilePhoto isVerified verificationStatus activePlan rating lastYearTurnover portsCovered countriesServed')
+            .select('name company email phone city country services vendorTypes profilePhoto isVerified verificationStatus activePlan rating lastYearTurnover portsCovered countriesServed')
             .lean()
             .maxTimeMS(3000);
 
@@ -226,7 +244,7 @@ const fetchRankedVendorsForRoute = async (filterQuery = {}, limit = 12, skip = 0
         };
 
         let verifiedVendors = await User.find(verifiedQuery)
-            .select('name company city country services vendorTypes profilePhoto isVerified verificationStatus activePlan rating lastYearTurnover portsCovered countriesServed')
+            .select('name company email phone city country services vendorTypes profilePhoto isVerified verificationStatus activePlan rating lastYearTurnover portsCovered countriesServed')
             .lean()
             .maxTimeMS(3000);
 
@@ -312,7 +330,7 @@ const findAvailableRatesForRoute = async (fromLocation, toLocation, mode = 'sea'
         }
 
         const rates = await Pricing.find(query)
-            .populate('vendor', 'name company city country profilePhoto isVerified activePlan')
+            .populate('vendor', 'name company email phone city country profilePhoto isVerified activePlan')
             .sort({ price: 1 })
             .limit(10)
             .lean();
@@ -320,7 +338,7 @@ const findAvailableRatesForRoute = async (fromLocation, toLocation, mode = 'sea'
         // Filter out dummy/test prices (e.g. <= 100 for ocean container freight)
         return rates.filter(r => {
             if (!r.price || r.price <= 0) return false;
-            // For international sea container freight, rate of ₹100 is clearly a test/dummy entry
+            // For international sea container freight, rate of 100 is clearly a test/dummy entry
             if (r.type === 'sea' && r.price < 1000) return false;
             return true;
         });
@@ -401,11 +419,27 @@ exports.handleChatbotQuery = async (req, res) => {
         // Retrieve existing enquiry conversation state
         let enquiryState = lastContext?.enquiryState || {
             active: false,
-            step: 'IDLE', // 'COLLECTING' | 'SELECTING_MODE' | 'SELECTING_ORIGIN_PORT' | 'SELECTING_DEST_PORT' | 'MATCHING_DISPLAYED' | 'BROADCAST_CONFIRMATION' | 'DONE'
+            step: 'IDLE',
             data: {
                 commodity: '',
                 weight: '',
                 mode: '', // 'sea' | 'air' | 'land'
+                landSubType: '', // 'PTL' | 'FTL'
+                sourcePin: '',
+                sourceCity: '',
+                sourceState: '',
+                destPin: '',
+                destCity: '',
+                destState: '',
+                boxCount: 1,
+                boxDimensions: '35x35x35',
+                shipmentValue: 1000,
+                paymentMode: 'prepaid', // 'prepaid' | 'cod'
+                freightMode: 'fop', // 'fop' (Freight on Pickup) | 'fod' (Freight on Delivery)
+                insurance: 'owner', // 'owner' | 'delhivery'
+                dropOff: 'no', // 'no' (Doorstep Pickup) | 'yes' (Self Drop)
+                approxWeight: '',
+                delhiveryEstimate: null,
                 originCountry: '',
                 originPort: '',
                 destinationCountry: '',
@@ -479,17 +513,504 @@ exports.handleChatbotQuery = async (req, res) => {
         if (enquiryState.active && enquiryState.step === 'SELECTING_MODE') {
             if (selectedNumber === 1 || q.includes('sea') || q.includes('ocean')) {
                 enquiryState.data.mode = 'sea';
+                enquiryState.step = 'COLLECTING';
             } else if (selectedNumber === 2 || q.includes('air') || q.includes('flight')) {
                 enquiryState.data.mode = 'air';
+                enquiryState.step = 'COLLECTING';
             } else if (selectedNumber === 3 || q.includes('land') || q.includes('road') || q.includes('truck')) {
                 enquiryState.data.mode = 'land';
+                enquiryState.step = 'SELECTING_LAND_SUBTYPE';
+                options = [
+                    { number: 1, label: '📦 PTL (Part Truck Load - Delhivery Instant Pincode Rate)' },
+                    { number: 2, label: '🚛 FTL (Full Truck Load - Land Ports & Forwarder Broadcast)' }
+                ];
+                botReply = `🚛 **Land Freight Mode Selected:**\n\nPlease select your preferred Land / Surface Trucking service:\n\n1. 📦 **PTL (Part Truck Load)** - Instant door-to-door Pincode rate via Delhivery API & live booking/broadcast\n2. 🚛 **FTL (Full Truck Load)** - Inland Land Ports & Logistics Hubs routing with verified trucker broadcast`;
+                newContext.enquiryState = enquiryState;
+                return res.json({ success: true, reply: botReply, options, context: newContext });
             } else if (selectedNumber === 4 || q.includes('cha') || q.includes('custom')) {
                 enquiryState.data.mode = 'cha';
+                enquiryState.step = 'COLLECTING';
             } else {
                 enquiryState.data.mode = 'sea'; // default fallback
+                enquiryState.step = 'COLLECTING';
+            }
+        }
+
+        // -------------------------------------------------------------------------
+        // STATE 0.1: SELECTING LAND SUB-TYPE (PTL vs FTL)
+        // -------------------------------------------------------------------------
+        if (enquiryState.active && enquiryState.step === 'SELECTING_LAND_SUBTYPE') {
+            if (selectedNumber === 1 || q.includes('ptl') || q.includes('part') || q.includes('delhivery') || q.includes('parcel') || q.includes('pincode')) {
+                enquiryState.data.landSubType = 'PTL';
+                enquiryState.step = 'PTL_ORIGIN_PIN';
+                botReply = `📦 **PTL (Part Truck Load) via Delhivery Express:**\n\nPlease enter your 6-digit **Origin / Pickup Pincode** (e.g. \`110045\`):`;
+                newContext.enquiryState = enquiryState;
+                return res.json({ success: true, reply: botReply, context: newContext });
+            } else if (selectedNumber === 2 || q.includes('ftl') || q.includes('full') || q.includes('truck')) {
+                enquiryState.data.landSubType = 'FTL';
+                enquiryState.step = 'COLLECTING';
+                // Land / FTL within India: Auto-set Origin Country and Destination Country to India
+                enquiryState.data.originCountry = 'India';
+                enquiryState.data.destinationCountry = 'India';
+
+                // Fetch Indian Land Ports / Logistics Hubs from DB
+                const originPorts = await getPortsByCountryFromDb('India', 'land');
+                if (originPorts.length > 0) {
+                    enquiryState.step = 'SELECTING_ORIGIN_PORT';
+                    enquiryState.portOptions = originPorts;
+                    options = originPorts.map((p, idx) => ({ number: idx + 1, label: p.name, code: p.code, city: p.city }));
+
+                    let portListText = originPorts.map((p, idx) => `${idx + 1}. **${p.name}** ${p.code ? `(${p.code})` : ''} - *${p.city || ''}*`).join('\n');
+                    botReply = userWantsHindi
+                        ? `🚚 **FTL (Full Truck Load) Service Selected:**\n\nKripya apna **Origin City / Land Port** select karein (Option number type karein ya shahar ka naam likhein):\n\n${portListText}`
+                        : `🚚 **FTL (Full Truck Load) Service Selected:**\n\nPlease select your **Origin City / Land Port** (Type option number or city/hub name):\n\n${portListText}`;
+
+                    newContext.enquiryState = enquiryState;
+                    return res.json({ success: true, reply: botReply, options, context: newContext });
+                } else {
+                    botReply = userWantsHindi
+                        ? `🚚 **FTL (Full Truck Load) Selected:**\n\nKripya apna **Origin City / Land Port** ka naam batayein:`
+                        : `🚚 **FTL (Full Truck Load) Selected:**\n\nPlease enter your **Origin City / Land Port** name:`;
+                    newContext.enquiryState = enquiryState;
+                    return res.json({ success: true, reply: botReply, context: newContext });
+                }
+            } else {
+                // Default to PTL
+                enquiryState.data.landSubType = 'PTL';
+                enquiryState.step = 'PTL_ORIGIN_PIN';
+                botReply = `📦 **PTL (Part Truck Load) via Delhivery Express:**\n\nPlease enter your 6-digit **Origin / Pickup Pincode** (e.g. \`110045\`):`;
+                newContext.enquiryState = enquiryState;
+                return res.json({ success: true, reply: botReply, context: newContext });
+            }
+        }
+
+        // -------------------------------------------------------------------------
+        // STATE 0.2: PTL STEP-BY-STEP PINCODE, SERVICEABILITY & CARGO SPEC COLLECTION
+        // -------------------------------------------------------------------------
+        if (enquiryState.active && enquiryState.data.landSubType === 'PTL') {
+            // STEP A: Ask & Validate Origin Pincode
+            if (enquiryState.step === 'PTL_ORIGIN_PIN') {
+                const pinMatch = raw.match(/\b\d{6}\b/);
+                if (!pinMatch) {
+                    botReply = `⚠️ Please enter a valid 6-digit **Origin / Pickup Pincode** (e.g. \`110045\`):`;
+                    newContext.enquiryState = enquiryState;
+                    return res.json({ success: true, reply: botReply, context: newContext });
+                }
+
+                const pin = pinMatch[0];
+                let city = '';
+                let state = '';
+                try {
+                    const serv = await delhiveryService.checkServiceability(pin);
+                    const pinData = serv?.data?.pincode_serviceability_data?.[0];
+                    if (pinData) {
+                        city = pinData.city || '';
+                        state = pinData.state || '';
+                    }
+                } catch (e) {
+                    console.warn("Serviceability check error:", e.message);
+                }
+
+                enquiryState.data.sourcePin = pin;
+                enquiryState.data.sourceCity = city;
+                enquiryState.data.sourceState = state;
+                enquiryState.step = 'PTL_CONFIRM_ORIGIN_PIN';
+
+                const locationStr = city ? `${city}${state ? `, ${state}` : ''}` : 'Location Identified';
+                options = [
+                    { number: 1, label: 'Yes, Confirm' },
+                    { number: 2, label: 'No, Change Pincode' }
+                ];
+                botReply = `📍 **Origin Pincode:** **${pin}** (${locationStr})\n\nDo you want to confirm this pickup location?\n\n1. **Yes, Confirm**\n2. **No, Change Pincode**`;
+                newContext.enquiryState = enquiryState;
+                return res.json({ success: true, reply: botReply, options, context: newContext });
             }
 
-            enquiryState.step = 'COLLECTING';
+            // STEP B: Confirm or Reject Origin Pincode
+            if (enquiryState.step === 'PTL_CONFIRM_ORIGIN_PIN') {
+                const isAffirmative = selectedNumber === 1 || /^(yes|haan|ha|confirm|correct|right|y)/i.test(q);
+                const isNegative = selectedNumber === 2 || /^(no|nahi|change|wrong|n)/i.test(q);
+
+                if (isNegative) {
+                    enquiryState.data.sourcePin = '';
+                    enquiryState.data.sourceCity = '';
+                    enquiryState.step = 'PTL_ORIGIN_PIN';
+                    botReply = `🔄 Please enter the revised 6-digit **Origin / Pickup Pincode**:`;
+                    newContext.enquiryState = enquiryState;
+                    return res.json({ success: true, reply: botReply, context: newContext });
+                }
+
+                if (isAffirmative || selectedNumber === 1) {
+                    enquiryState.step = 'PTL_DEST_PIN';
+                    botReply = `✅ **Origin Confirmed:** **${enquiryState.data.sourcePin}** (${enquiryState.data.sourceCity || 'Verified'})\n\nNow, please enter your 6-digit **Destination / Delivery Pincode** (e.g. \`847101\`):`;
+                    newContext.enquiryState = enquiryState;
+                    return res.json({ success: true, reply: botReply, context: newContext });
+                }
+            }
+
+            // STEP C: Ask & Validate Destination Pincode
+            if (enquiryState.step === 'PTL_DEST_PIN') {
+                const pinMatch = raw.match(/\b\d{6}\b/);
+                if (!pinMatch) {
+                    botReply = `⚠️ Please enter a valid 6-digit **Destination / Delivery Pincode** (e.g. \`847101\`):`;
+                    newContext.enquiryState = enquiryState;
+                    return res.json({ success: true, reply: botReply, context: newContext });
+                }
+
+                const pin = pinMatch[0];
+                let city = '';
+                let state = '';
+                try {
+                    const serv = await delhiveryService.checkServiceability(pin);
+                    const pinData = serv?.data?.pincode_serviceability_data?.[0];
+                    if (pinData) {
+                        city = pinData.city || '';
+                        state = pinData.state || '';
+                    }
+                } catch (e) {
+                    console.warn("Serviceability check error:", e.message);
+                }
+
+                enquiryState.data.destPin = pin;
+                enquiryState.data.destCity = city;
+                enquiryState.data.destState = state;
+                enquiryState.step = 'PTL_CONFIRM_DEST_PIN';
+
+                const locationStr = city ? `${city}${state ? `, ${state}` : ''}` : 'Location Identified';
+                options = [
+                    { number: 1, label: 'Yes, Confirm' },
+                    { number: 2, label: 'No, Change Pincode' }
+                ];
+                botReply = `🏁 **Destination Pincode:** **${pin}** (${locationStr})\n\nDo you want to confirm this delivery location?\n\n1. **Yes, Confirm**\n2. **No, Change Pincode**`;
+                newContext.enquiryState = enquiryState;
+                return res.json({ success: true, reply: botReply, options, context: newContext });
+            }
+
+            // STEP D: Confirm or Reject Destination Pincode
+            if (enquiryState.step === 'PTL_CONFIRM_DEST_PIN') {
+                const isAffirmative = selectedNumber === 1 || /^(yes|haan|ha|confirm|correct|right|y)/i.test(q);
+                const isNegative = selectedNumber === 2 || /^(no|nahi|change|wrong|n)/i.test(q);
+
+                if (isNegative) {
+                    enquiryState.data.destPin = '';
+                    enquiryState.data.destCity = '';
+                    enquiryState.step = 'PTL_DEST_PIN';
+                    botReply = `🔄 Please enter the revised 6-digit **Destination / Delivery Pincode**:`;
+                    newContext.enquiryState = enquiryState;
+                    return res.json({ success: true, reply: botReply, context: newContext });
+                }
+
+                if (isAffirmative || selectedNumber === 1) {
+                    enquiryState.step = 'PTL_BOX_COUNT';
+                    options = [
+                        { number: 1, label: '1 Box / Package' },
+                        { number: 2, label: '2 Boxes' },
+                        { number: 3, label: '3 Boxes' },
+                        { number: 4, label: '5+ Boxes' }
+                    ];
+                    botReply = `✅ **Route Confirmed:** **${enquiryState.data.sourcePin}** (${enquiryState.data.sourceCity || 'Origin'}) → **${enquiryState.data.destPin}** (${enquiryState.data.destCity || 'Dest'})\n\n📦 How many **Boxes / Packages** are in this shipment? (Click option or type number, e.g. *1*, *2*, *5*):`;
+                    newContext.enquiryState = enquiryState;
+                    return res.json({ success: true, reply: botReply, options, context: newContext });
+                }
+            }
+
+            // STEP E: Box Count
+            if (enquiryState.step === 'PTL_BOX_COUNT') {
+                let count = 1;
+                if (selectedNumber === 1) count = 1;
+                else if (selectedNumber === 2) count = 2;
+                else if (selectedNumber === 3) count = 3;
+                else if (selectedNumber === 4) count = 5;
+                else {
+                    const parsed = parseInt(raw.replace(/[^0-9]/g, ''), 10);
+                    if (parsed > 0) count = parsed;
+                }
+
+                enquiryState.data.boxCount = count;
+                enquiryState.step = 'PTL_BOX_DIMENSIONS';
+
+                options = [
+                    { number: 1, label: 'Standard Box: 35 × 35 × 35 cm' },
+                    { number: 2, label: 'Medium Box: 50 × 40 × 40 cm' },
+                    { number: 3, label: 'Large Box: 60 × 50 × 50 cm' },
+                    { number: 4, label: 'Custom Dimensions' }
+                ];
+                botReply = `📦 **Box Count Confirmed:** **${count} Box(es)**\n\nPlease select or specify **Package Dimensions (L × B × H in cm)**:\n\n1. **Standard Box: 35 × 35 × 35 cm**\n2. **Medium Box: 50 × 40 × 40 cm**\n3. **Large Box: 60 × 50 × 50 cm**\n4. Or type custom (e.g. *40x30x30 cm*)`;
+                newContext.enquiryState = enquiryState;
+                return res.json({ success: true, reply: botReply, options, context: newContext });
+            }
+
+            // STEP F: Dimensions
+            if (enquiryState.step === 'PTL_BOX_DIMENSIONS') {
+                if (selectedNumber === 4 || q.includes('custom')) {
+                    enquiryState.step = 'PTL_ENTER_CUSTOM_DIMS';
+                    botReply = `📐 **Enter Custom Package Dimensions:**\n\nPlease type your box Length, Width, and Height in cm (e.g. \`40x30x25\` or \`45 x 35 x 30 cm\`):`;
+                    newContext.enquiryState = enquiryState;
+                    return res.json({ success: true, reply: botReply, context: newContext });
+                }
+
+                let dims = '35x35x35';
+                if (selectedNumber === 1) dims = '35x35x35';
+                else if (selectedNumber === 2) dims = '50x40x40';
+                else if (selectedNumber === 3) dims = '60x50x50';
+                else {
+                    const dimMatch = raw.match(/(\d+(?:\.\d+)?)\s*[xX*×]\s*(\d+(?:\.\d+)?)\s*[xX*×]\s*(\d+(?:\.\d+)?)/);
+                    if (dimMatch) {
+                        dims = `${dimMatch[1]}x${dimMatch[2]}x${dimMatch[3]}`;
+                    }
+                }
+
+                enquiryState.data.boxDimensions = dims;
+                enquiryState.step = 'PTL_WEIGHT';
+
+                options = [
+                    { number: 1, label: '10 kg' },
+                    { number: 2, label: '20 kg' },
+                    { number: 3, label: '50 kg' },
+                    { number: 4, label: '100 kg' }
+                ];
+                botReply = `📏 **Dimensions Confirmed:** **${dims} cm**\n\nWhat is the **Total Actual Weight** in kg? (Click an option or type exact weight, e.g. *50 kg*):`;
+                newContext.enquiryState = enquiryState;
+                return res.json({ success: true, reply: botReply, options, context: newContext });
+            }
+
+            // STEP F.1: Entering Custom Dimensions
+            if (enquiryState.step === 'PTL_ENTER_CUSTOM_DIMS') {
+                const dimMatch = raw.match(/(\d+(?:\.\d+)?)\s*[xX*×,\s]\s*(\d+(?:\.\d+)?)\s*[xX*×,\s]\s*(\d+(?:\.\d+)?)/);
+                if (!dimMatch) {
+                    botReply = `⚠️ Please enter valid box dimensions as **Length × Width × Height** in cm (e.g. \`45x30x25\`):`;
+                    newContext.enquiryState = enquiryState;
+                    return res.json({ success: true, reply: botReply, context: newContext });
+                }
+
+                const dims = `${dimMatch[1]}x${dimMatch[2]}x${dimMatch[3]}`;
+                enquiryState.data.boxDimensions = dims;
+                enquiryState.step = 'PTL_WEIGHT';
+
+                options = [
+                    { number: 1, label: '10 kg' },
+                    { number: 2, label: '20 kg' },
+                    { number: 3, label: '50 kg' },
+                    { number: 4, label: '100 kg' }
+                ];
+                botReply = `📏 **Custom Dimensions Confirmed:** **${dims} cm**\n\nWhat is the **Total Actual Weight** in kg? (Click an option or type exact weight, e.g. *50 kg*):`;
+                newContext.enquiryState = enquiryState;
+                return res.json({ success: true, reply: botReply, options, context: newContext });
+            }
+
+            // STEP G: Actual Weight
+            if (enquiryState.step === 'PTL_WEIGHT') {
+                let wtKg = 20;
+                if (selectedNumber === 1) wtKg = 10;
+                else if (selectedNumber === 2) wtKg = 20;
+                else if (selectedNumber === 3) wtKg = 50;
+                else if (selectedNumber === 4) wtKg = 100;
+                else {
+                    const parsed = parseFloat(raw.replace(/[^0-9.]/g, ''));
+                    if (parsed > 0) wtKg = parsed;
+                }
+
+                enquiryState.data.weight = `${wtKg} kg`;
+                enquiryState.data.approxWeight = wtKg;
+                enquiryState.step = 'PTL_SHIPMENT_VALUE';
+
+                options = [
+                    { number: 1, label: '₹1,000' },
+                    { number: 2, label: '₹5,000' },
+                    { number: 3, label: '₹10,000' },
+                    { number: 4, label: '₹25,000' }
+                ];
+                botReply = `⚖️ **Total Weight Confirmed:** **${wtKg} kg**\n\nWhat is the approximate **Invoice / Shipment Value (in ₹ INR)** for compliance & insurance? (e.g. *1000*, *5000*, *25000*):`;
+                newContext.enquiryState = enquiryState;
+                return res.json({ success: true, reply: botReply, options, context: newContext });
+            }
+
+            // STEP H: Shipment Value
+            if (enquiryState.step === 'PTL_SHIPMENT_VALUE') {
+                let val = 1000;
+                if (selectedNumber === 1) val = 1000;
+                else if (selectedNumber === 2) val = 5000;
+                else if (selectedNumber === 3) val = 10000;
+                else if (selectedNumber === 4) val = 25000;
+                else {
+                    const parsed = parseFloat(raw.replace(/[^0-9.]/g, ''));
+                    if (parsed > 0) val = parsed;
+                }
+
+                enquiryState.data.shipmentValue = val;
+                enquiryState.step = 'PTL_PAYMENT_MODE';
+
+                options = [
+                    { number: 1, label: 'Prepaid' },
+                    { number: 2, label: 'Collect on Delivery (COD)' }
+                ];
+                botReply = `💰 **Shipment Value:** **₹${val.toLocaleString('en-IN')} INR**\n\nPlease select your preferred **Payment Mode**:\n\n1. **Prepaid**\n2. **Collect on Delivery (COD)**`;
+                newContext.enquiryState = enquiryState;
+                return res.json({ success: true, reply: botReply, options, context: newContext });
+            }
+
+            // STEP I: Payment Mode
+            if (enquiryState.step === 'PTL_PAYMENT_MODE') {
+                const isCod = selectedNumber === 2 || q.includes('cod') || q.includes('collect');
+                enquiryState.data.paymentMode = isCod ? 'cod' : 'prepaid';
+                enquiryState.step = 'PTL_FREIGHT_MODE';
+
+                options = [
+                    { number: 1, label: 'Freight on Pickup (FOP)' },
+                    { number: 2, label: 'Freight on Delivery (FOD)' }
+                ];
+                botReply = `💳 **Payment Mode:** **${isCod ? 'Collect on Delivery (COD)' : 'Prepaid'}**\n\nPlease select **Freight Collection Terms**:\n\n1. **Freight on Pickup (FOP)**\n2. **Freight on Delivery (FOD)**`;
+                newContext.enquiryState = enquiryState;
+                return res.json({ success: true, reply: botReply, options, context: newContext });
+            }
+
+            // STEP J: Freight Mode
+            if (enquiryState.step === 'PTL_FREIGHT_MODE') {
+                const isFod = selectedNumber === 2 || q.includes('delivery') || q.includes('fod');
+                enquiryState.data.freightMode = isFod ? 'fod' : 'fop';
+                enquiryState.step = 'PTL_INSURANCE';
+
+                options = [
+                    { number: 1, label: "Owner's Risk (No Extra Charge)" },
+                    { number: 2, label: 'Carrier Insurance (ROV Covered)' }
+                ];
+                botReply = `🚚 **Freight Collection:** **${isFod ? 'Freight on Delivery (FOD)' : 'Freight on Pickup (FOP)'}**\n\nPlease select **Insurance Coverage**:\n\n1. **Owner's Risk (Standard / No Surcharge)**\n2. **Carrier Insurance (ROV Covered by Delhivery)**`;
+                newContext.enquiryState = enquiryState;
+                return res.json({ success: true, reply: botReply, options, context: newContext });
+            }
+
+            // STEP K: Insurance
+            if (enquiryState.step === 'PTL_INSURANCE') {
+                const isCarrier = selectedNumber === 2 || q.includes('carrier') || q.includes('rov');
+                enquiryState.data.insurance = isCarrier ? 'delhivery' : 'owner';
+                enquiryState.step = 'PTL_HANDOVER';
+
+                options = [
+                    { number: 1, label: 'Doorstep Pickup (We collect from you)' },
+                    { number: 2, label: 'Self Drop (Drop at nearest Hub)' }
+                ];
+                botReply = `🛡️ **Insurance:** **${isCarrier ? 'Carrier Insurance (ROV Covered)' : "Owner's Risk"}**\n\nHow will you handover the cargo?\n\n1. **Doorstep Pickup** (Delhivery van picks up at your doorstep)\n2. **Self Drop** (You drop shipment at nearest hub)`;
+                newContext.enquiryState = enquiryState;
+                return res.json({ success: true, reply: botReply, options, context: newContext });
+            }
+
+            // STEP L: Handover -> COMPUTE ACCURATE LIVE DELHIVERY ESTIMATE!
+            if (enquiryState.step === 'PTL_HANDOVER') {
+                const isSelfDrop = selectedNumber === 2 || q.includes('drop') || q.includes('self');
+                enquiryState.data.dropOff = isSelfDrop ? 'yes' : 'no';
+
+                // Parse dimensions
+                const dimParts = (enquiryState.data.boxDimensions || '35x35x35').split('x');
+                const boxCount = parseInt(enquiryState.data.boxCount) || 1;
+                const dimObj = {
+                    length_cm: parseFloat(dimParts[0]) || 35,
+                    width_cm: parseFloat(dimParts[1]) || 35,
+                    height_cm: parseFloat(dimParts[2]) || 35,
+                    box_count: boxCount
+                };
+
+                const weightNumKg = parseFloat(String(enquiryState.data.weight).replace(/[^0-9.]/g, '')) || 20;
+                const weightG = Math.max(1000, Math.round(weightNumKg * 1000));
+                const shipmentValue = parseFloat(enquiryState.data.shipmentValue) || 1000;
+                const isCod = enquiryState.data.paymentMode === 'cod';
+
+                let calculatedRate = null;
+                let rawDelRes = null;
+                let estTat = null;
+                try {
+                    const config = await DelhiveryConfig.findOne();
+                    const payload = {
+                        dimensions: [dimObj],
+                        weight_g: weightG,
+                        cheque_payment: false,
+                        source_pin: String(enquiryState.data.sourcePin),
+                        consignee_pin: String(enquiryState.data.destPin),
+                        payment_mode: isCod ? 'cod' : 'prepaid',
+                        ...(isCod ? { cod_amount: shipmentValue } : {}),
+                        freight_mode: enquiryState.data.freightMode || 'fop',
+                        rov_insurance: enquiryState.data.insurance === 'delhivery',
+                        fm_pickup: enquiryState.data.dropOff !== 'yes',
+                        inv_amount: shipmentValue
+                    };
+
+                    const delRes = await delhiveryService.estimateFreight(payload);
+                    rawDelRes = delRes;
+
+                    if (delRes && delRes.finalPrice) {
+                        const markupPercent = config?.customer_margin_percent || 20;
+                        const finalPrice = Math.round(delRes.finalPrice + (delRes.finalPrice * (markupPercent / 100)));
+                        calculatedRate = {
+                            _id: new mongoose.Types.ObjectId(),
+                            isDelhivery: true,
+                            sourcePin: enquiryState.data.sourcePin,
+                            destPin: enquiryState.data.destPin,
+                            rawEstimate: {
+                                basePrice: delRes.basePrice || finalPrice,
+                                finalPrice: finalPrice,
+                                breakup: delRes.breakup || {}
+                            },
+                            vendor: {
+                                _id: new mongoose.Types.ObjectId(),
+                                company: 'Delhivery Surface Express',
+                                name: 'Delhivery PTL/Express Logistics',
+                                city: 'Pan-India Network',
+                                country: 'India',
+                                isVerifiedVendor: true,
+                                isRecommended: true
+                            },
+                            price: finalPrice,
+                            currency: 'INR',
+                            type: 'land',
+                            deliverySpeed: 'Direct Door-to-Door Surface',
+                            seaLoadType: `PTL (${boxCount} Box • ${enquiryState.data.weight})`,
+                            validUntil: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+                        };
+                    }
+
+                    estTat = await delhiveryService.estimateTat(String(enquiryState.data.sourcePin), String(enquiryState.data.destPin));
+                } catch (delErr) {
+                    console.error("Delhivery API estimation failed:", delErr.message);
+                }
+
+                // Fetch top verified forwarders handling Land transport
+                const dbVendors = await fetchRankedVendorsForRoute(
+                    {
+                        $or: [
+                            { serviceLocations: /india/i },
+                            { countriesServed: /india/i }
+                        ]
+                    },
+                    6
+                );
+
+                enquiryState.step = 'BROADCAST_CONFIRMATION';
+                enquiryState.data.originPort = `PIN ${enquiryState.data.sourcePin} (${enquiryState.data.sourceCity || 'Origin'})`;
+                enquiryState.data.destinationPort = `PIN ${enquiryState.data.destPin} (${enquiryState.data.destCity || 'Dest'})`;
+                enquiryState.data.originCountry = 'India';
+                enquiryState.data.destinationCountry = 'India';
+                enquiryState.data.delhiveryEstimate = rawDelRes;
+                enquiryState.matchingVendors = dbVendors;
+                enquiryState.availableRates = calculatedRate ? [calculatedRate] : [];
+
+                vendors = dbVendors;
+                rates = calculatedRate ? [calculatedRate] : [];
+
+                const tatDisplay = estTat && estTat.tat ? ` • **Estimated TAT:** ${estTat.tat} Days` : '';
+                const rateBreakupText = calculatedRate
+                    ? `\n\n⚡ **Live Delhivery PTL Verified Rate:**\n• **Total Freight Fare:** **₹${calculatedRate.price.toLocaleString('en-IN')} INR** (All Inclusive Door-to-Door)\n• **Packages:** ${boxCount} Box (${dimObj.length_cm}×${dimObj.width_cm}×${dimObj.height_cm} cm)\n• **Weight:** ${enquiryState.data.weight} | **Value:** ₹${shipmentValue.toLocaleString('en-IN')}\n• **Route:** PIN ${enquiryState.data.sourcePin} (${enquiryState.data.sourceCity}) → PIN ${enquiryState.data.destPin} (${enquiryState.data.destCity})${tatDisplay}`
+                    : `\n\nℹ️ *Pincode route serviceability checked. You can broadcast your enquiry to verified surface truckers for competitive spot bids.*`;
+
+                botReply = `📦 **PTL Complete Shipment Summary:**\n• **Pickup:** ${enquiryState.data.sourcePin} (${enquiryState.data.sourceCity || 'Verified'})\n• **Delivery:** ${enquiryState.data.destPin} (${enquiryState.data.destCity || 'Verified'})\n• **Payment:** ${enquiryState.data.paymentMode.toUpperCase()} | **Freight:** ${enquiryState.data.freightMode.toUpperCase()}${rateBreakupText}\n\nFound **${dbVendors.length} Verified Surface Forwarders** for this route.\n\nClick **"Connect Now"** to proceed to the Delhivery booking page, or type **"1"** (or click "Broadcast to All Forwarders") to broadcast your enquiry to all forwarders.`;
+
+                newContext.enquiryState = enquiryState;
+                return res.json({
+                    success: true,
+                    reply: botReply,
+                    vendors,
+                    rates,
+                    context: newContext
+                });
+            }
         }
 
         // -------------------------------------------------------------------------
@@ -518,6 +1039,10 @@ exports.handleChatbotQuery = async (req, res) => {
             enquiryState.portOptions = []; // Clear current options
 
             // Next step: Check if Destination Country is present
+            if (enquiryState.data.mode === 'land') {
+                enquiryState.data.destinationCountry = 'India';
+            }
+
             if (!enquiryState.data.destinationCountry) {
                 enquiryState.step = 'COLLECTING';
                 botReply = userWantsHindi
@@ -528,6 +1053,8 @@ exports.handleChatbotQuery = async (req, res) => {
             } else {
                 // Fetch destination ports
                 const destPorts = await getPortsByCountryFromDb(enquiryState.data.destinationCountry, enquiryState.data.mode);
+                const isLand = enquiryState.data.mode === 'land';
+                const portLabel = isLand ? 'Land Port / Hub' : (enquiryState.data.mode === 'air' ? 'Airport' : 'Sea Port');
                 if (destPorts.length > 0) {
                     enquiryState.step = 'SELECTING_DEST_PORT';
                     enquiryState.portOptions = destPorts;
@@ -535,16 +1062,24 @@ exports.handleChatbotQuery = async (req, res) => {
 
                     let portListText = destPorts.map((p, idx) => `${idx + 1}. **${p.name}** ${p.code ? `(${p.code})` : ''} - *${p.city || ''}*`).join('\n');
                     botReply = userWantsHindi
-                        ? `⚓ **Origin Port confirmed:** **${chosenPort}**\n\nKripya **${enquiryState.data.destinationCountry}** me destination port select karein (Number type karein ya port ka naam):\n\n${portListText}`
-                        : `⚓ **Origin Port confirmed:** **${chosenPort}**\n\nPlease select your **Destination Port** in **${enquiryState.data.destinationCountry}** (Type option number or port name):\n\n${portListText}`;
+                        ? (isLand
+                            ? `🚚 **Origin City / Land Port confirmed:** **${chosenPort}**\n\nAb kripya apna **Destination City / Land Port** select karein (Option number type karein ya shahar ka naam likhein):\n\n${portListText}`
+                            : `⚓ **Origin Port confirmed:** **${chosenPort}**\n\nKripya **${enquiryState.data.destinationCountry}** me destination ${portLabel} select karein (Number type karein ya naam):\n\n${portListText}`)
+                        : (isLand
+                            ? `🚚 **Origin City / Land Port confirmed:** **${chosenPort}**\n\nNow, please select your **Destination City / Land Port** in India (Type option number or city/hub name):\n\n${portListText}`
+                            : `⚓ **Origin Port confirmed:** **${chosenPort}**\n\nPlease select your **Destination ${portLabel}** in **${enquiryState.data.destinationCountry}** (Type option number or name):\n\n${portListText}`);
 
                     newContext.enquiryState = enquiryState;
                     return res.json({ success: true, reply: botReply, options, context: newContext });
                 } else {
                     enquiryState.step = 'COLLECTING';
                     botReply = userWantsHindi
-                        ? `⚓ **Origin Port:** **${chosenPort}**\n\nKripya **Destination Port / City** ka naam likhein (${enquiryState.data.destinationCountry}):`
-                        : `⚓ **Origin Port:** **${chosenPort}**\n\nPlease enter the **Destination Port or Terminal Name** in **${enquiryState.data.destinationCountry}**:`;
+                        ? (isLand
+                            ? `🚚 **Origin City / Land Port confirmed:** **${chosenPort}**\n\nKripya apna **Destination City / Land Port** ka naam batayein:`
+                            : `⚓ **Origin:** **${chosenPort}**\n\nKripya **Destination ${portLabel} / City** ka naam likhein (${enquiryState.data.destinationCountry}):`)
+                        : (isLand
+                            ? `🚚 **Origin City / Land Port confirmed:** **${chosenPort}**\n\nPlease enter your **Destination City / Land Port** name in India:`
+                            : `⚓ **Origin:** **${chosenPort}**\n\nPlease enter the **Destination ${portLabel} or Terminal Name** in **${enquiryState.data.destinationCountry}**:`);
                     newContext.enquiryState = enquiryState;
                     return res.json({ success: true, reply: botReply, context: newContext });
                 }
@@ -601,6 +1136,18 @@ exports.handleChatbotQuery = async (req, res) => {
                         : `🏁 **Destination Airport confirmed:** **${chosenPort}**\n\nPlease select the **Air Cargo Weight Class**:\n\n1. **0 - 50 kg**\n2. **50 - 100 kg**\n3. **100 - 500 kg**\n4. **500+ kg**`;
                     newContext.enquiryState = enquiryState;
                     return res.json({ success: true, reply: botReply, options, context: newContext });
+                } else if (enquiryState.data.mode === 'land') {
+                    options = [
+                        { number: 1, label: 'Open Body Truck' },
+                        { number: 2, label: 'Closed Container' },
+                        { number: 3, label: 'Flatbed Trailer' },
+                        { number: 4, label: 'Refrigerated Truck' }
+                    ];
+                    botReply = userWantsHindi
+                        ? `🚚 **Destination Land Port confirmed:** **${chosenPort}**\n\nAb kripya **Vehicle Type** select karein (Option click karein ya type karein):\n\n1. **Open Body Truck**\n2. **Closed Container**\n3. **Flatbed Trailer**\n4. **Refrigerated Truck**`
+                        : `🚚 **Destination Land Port confirmed:** **${chosenPort}**\n\nPlease select your **Vehicle Type** (Click an option or type below):\n\n1. **Open Body Truck**\n2. **Closed Container**\n3. **Flatbed Trailer**\n4. **Refrigerated Truck**`;
+                    newContext.enquiryState = enquiryState;
+                    return res.json({ success: true, reply: botReply, options, context: newContext });
                 } else {
                     botReply = userWantsHindi
                         ? `🏁 **Destination set to: ${chosenPort}**\n\nIs shipment ka **approximate weight ya load type** kya hai? (Jaise: *500 kg*, *10 Ton*, *FTL Truck*):`
@@ -645,6 +1192,8 @@ exports.handleChatbotQuery = async (req, res) => {
                 // If user selected option 2 or higher -> send to specific numbered vendor
                 let targetVendorId = null;
                 let targetVendorName = null;
+                let targetVendorEmail = null;
+                let targetVendorPhone = null;
 
                 const isBroadcastChoice = selectedNumber === 1 || q.includes('broadcast') || q.includes('all');
 
@@ -652,8 +1201,11 @@ exports.handleChatbotQuery = async (req, res) => {
                     // Specific vendor selected (e.g. 2, 3, 4...)
                     const vIndex = selectedNumber - 2;
                     if (enquiryState.matchingVendors[vIndex]) {
-                        targetVendorId = enquiryState.matchingVendors[vIndex]._id;
-                        targetVendorName = enquiryState.matchingVendors[vIndex].company || enquiryState.matchingVendors[vIndex].name;
+                        const matchedV = enquiryState.matchingVendors[vIndex];
+                        targetVendorId = matchedV._id;
+                        targetVendorName = matchedV.company || matchedV.name;
+                        targetVendorEmail = matchedV.email || null;
+                        targetVendorPhone = matchedV.phone || null;
                     }
                 }
 
@@ -683,8 +1235,13 @@ exports.handleChatbotQuery = async (req, res) => {
                     const newEnquiry = await Enquiry.create(enquiryPayload);
 
                     if (targetVendorId) {
-                        // Direct enquiry to specific vendor
-                        botReply = `🎉 **Enquiry Successfully Submitted!**\n\n• **Vendor:** **${targetVendorName}**\n• **Route:** ${enquiryState.data.originPort || enquiryState.data.originCountry} → ${enquiryState.data.destinationPort || enquiryState.data.destinationCountry}\n• **Cargo Load:** ${enquiryState.data.weight || 'Standard'}\n\nThe vendor has been notified and will review your cargo specs to provide customized rates shortly.`;
+                        // Direct enquiry to specific vendor with email and phone contact details
+                        const contactDetails = [
+                            targetVendorEmail ? `• **Email:** ${targetVendorEmail}` : '',
+                            targetVendorPhone ? `• **Mobile / Phone:** ${targetVendorPhone}` : ''
+                        ].filter(Boolean).join('\n');
+
+                        botReply = `🎉 **Enquiry Successfully Submitted!**\n\n• **Vendor:** **${targetVendorName}**\n${contactDetails ? `${contactDetails}\n` : ''}• **Route:** ${enquiryState.data.originPort || enquiryState.data.originCountry} → ${enquiryState.data.destinationPort || enquiryState.data.destinationCountry}\n• **Cargo Load:** ${enquiryState.data.weight || 'Standard'}\n\nThe vendor has been notified and will review your cargo specs to provide customized rates shortly.`;
                     } else {
                         // Broadcast enquiry to all matching vendors
                         await triggerVendorBroadcast(newEnquiry._id);
@@ -1019,12 +1576,19 @@ Keep formatting clean with clear markdown bold headers.`;
                         if (airWeightOptions[selectedNumber - 1]) {
                             enquiryState.data.weight = airWeightOptions[selectedNumber - 1];
                         }
+                    } else if (enquiryState.data.mode === 'land') {
+                        const landVehicleOptions = ['Open Body Truck', 'Closed Container', 'Flatbed Trailer', 'Refrigerated Truck'];
+                        if (landVehicleOptions[selectedNumber - 1]) {
+                            enquiryState.data.weight = landVehicleOptions[selectedNumber - 1];
+                        }
                     }
                 }
                 const weightPattern = /\b(\d+(?:\.\d+)?\s*(?:kg|kgs|ton|tons|tonne|cbm|ft|container))\b/i;
                 const matchW = raw.match(weightPattern);
                 if (matchW) {
                     enquiryState.data.weight = matchW[1];
+                } else if (/open body|closed container|flatbed|refrigerated|trailer|truck/i.test(q)) {
+                    enquiryState.data.weight = raw;
                 } else if (/fcl|lcl|20ft|40ft|container/i.test(q)) {
                     enquiryState.data.weight = raw;
                 }
@@ -1074,7 +1638,8 @@ Keep formatting clean with clear markdown bold headers.`;
             if (!enquiryState.data.originPort) {
                 // Fetch ports from DB for Origin Country based on selected mode
                 const originPorts = await getPortsByCountryFromDb(enquiryState.data.originCountry, enquiryState.data.mode);
-                const modeLabel = enquiryState.data.mode === 'air' ? 'Airport Hub' : (enquiryState.data.mode === 'land' ? 'Terminal / Hub' : 'Sea Port');
+                const isLand = enquiryState.data.mode === 'land';
+                const modeLabel = enquiryState.data.mode === 'air' ? 'Airport Hub' : (isLand ? 'Land Port / Logistics Hub' : 'Sea Port');
                 if (originPorts.length > 0) {
                     enquiryState.step = 'SELECTING_ORIGIN_PORT';
                     enquiryState.portOptions = originPorts;
@@ -1100,6 +1665,10 @@ Keep formatting clean with clear markdown bold headers.`;
             // =========================================================================
             // STEP 3: DESTINATION LOCATION (Country / Port / City)
             // =========================================================================
+            if (enquiryState.data.mode === 'land') {
+                enquiryState.data.destinationCountry = 'India';
+            }
+
             if (!enquiryState.data.destinationCountry) {
                 enquiryState.step = 'COLLECTING';
                 botReply = userWantsHindi
@@ -1111,7 +1680,8 @@ Keep formatting clean with clear markdown bold headers.`;
 
             if (!enquiryState.data.destinationPort) {
                 const destPorts = await getPortsByCountryFromDb(enquiryState.data.destinationCountry, enquiryState.data.mode);
-                const modeLabel = enquiryState.data.mode === 'air' ? 'Airport Terminal' : 'Sea Port';
+                const isLand = enquiryState.data.mode === 'land';
+                const modeLabel = enquiryState.data.mode === 'air' ? 'Airport Terminal' : (isLand ? 'Land Port / Logistics Hub' : 'Sea Port');
                 if (destPorts.length > 0) {
                     enquiryState.step = 'SELECTING_DEST_PORT';
                     enquiryState.portOptions = destPorts;
@@ -1119,16 +1689,24 @@ Keep formatting clean with clear markdown bold headers.`;
 
                     let portListText = destPorts.map((p, idx) => `${idx + 1}. **${p.name}** ${p.code ? `(${p.code})` : ''} - *${p.city || ''}*`).join('\n');
                     botReply = userWantsHindi
-                        ? `⚓ **${enquiryState.data.destinationCountry} me Destination ${modeLabel} select karein** (Option number type karein ya port name):\n\n${portListText}`
-                        : `⚓ **Please select your Destination ${modeLabel} in ${enquiryState.data.destinationCountry}** (Type the option number or port name):\n\n${portListText}`;
+                        ? (isLand
+                            ? `🚚 **Destination City / Land Port select karein** (Option number type karein ya shahar ka naam):\n\n${portListText}`
+                            : `⚓ **${enquiryState.data.destinationCountry} me Destination ${modeLabel} select karein** (Option number type karein ya port name):\n\n${portListText}`)
+                        : (isLand
+                            ? `🚚 **Please select your Destination City / Land Port in India** (Type option number or city/hub name):\n\n${portListText}`
+                            : `⚓ **Please select your Destination ${modeLabel} in ${enquiryState.data.destinationCountry}** (Type the option number or port name):\n\n${portListText}`);
 
                     newContext.enquiryState = enquiryState;
                     return res.json({ success: true, reply: botReply, options, context: newContext });
                 } else {
                     enquiryState.step = 'COLLECTING';
                     botReply = userWantsHindi
-                        ? `⚓ **Kripya ${enquiryState.data.destinationCountry} me Destination Port ya City ka naam batayein:**`
-                        : `⚓ **Please enter your Destination Port or city in ${enquiryState.data.destinationCountry}:**`;
+                        ? (isLand
+                            ? `🚚 **Kripya Destination City / Land Port ka naam batayein:**`
+                            : `⚓ **Kripya ${enquiryState.data.destinationCountry} me Destination Port ya City ka naam batayein:**`)
+                        : (isLand
+                            ? `🚚 **Please enter your Destination City / Land Port in India:**`
+                            : `⚓ **Please enter your Destination Port or city in ${enquiryState.data.destinationCountry}:**`);
                     newContext.enquiryState = enquiryState;
                     return res.json({ success: true, reply: botReply, context: newContext });
                 }
@@ -1161,6 +1739,18 @@ Keep formatting clean with clear markdown bold headers.`;
                     botReply = userWantsHindi
                         ? `📦 **Air Cargo Weight Class select karein** (Option number click karein ya weight type karein jaise *75 kg*):\n\n1. **0 - 50 kg**\n2. **50 - 100 kg**\n3. **100 - 500 kg**\n4. **500+ kg**`
                         : `📦 **Please select Air Cargo Weight Class** (Click an option or type exact weight like *75 kg*):\n\n1. **0 - 50 kg**\n2. **50 - 100 kg**\n3. **100 - 500 kg**\n4. **500+ kg**`;
+                    newContext.enquiryState = enquiryState;
+                    return res.json({ success: true, reply: botReply, options, context: newContext });
+                } else if (enquiryState.data.mode === 'land') {
+                    options = [
+                        { number: 1, label: 'Open Body Truck' },
+                        { number: 2, label: 'Closed Container' },
+                        { number: 3, label: 'Flatbed Trailer' },
+                        { number: 4, label: 'Refrigerated Truck' }
+                    ];
+                    botReply = userWantsHindi
+                        ? `🚚 **Vehicle Type select karein** (Option number click karein ya type karein):\n\n1. **Open Body Truck**\n2. **Closed Container**\n3. **Flatbed Trailer**\n4. **Refrigerated Truck**`
+                        : `🚚 **Please select your Vehicle Type** (Click an option or type below):\n\n1. **Open Body Truck**\n2. **Closed Container**\n3. **Flatbed Trailer**\n4. **Refrigerated Truck**`;
                     newContext.enquiryState = enquiryState;
                     return res.json({ success: true, reply: botReply, options, context: newContext });
                 } else {
@@ -1211,7 +1801,7 @@ Keep formatting clean with clear markdown bold headers.`;
             let rateText = '';
             if (dbRates.length > 0) {
                 rateText = `\n\n💰 **Live Matched Rates in Database (${dbRates.length}):**\n` +
-                    dbRates.map((r, idx) => `• **${r.vendor?.company || r.vendor?.name || 'Verified Vendor'}**: **₹${r.price.toLocaleString('en-IN')}** ${r.currency || 'INR'} (${r.seaLoadType || r.deliverySpeed || 'Standard'} • ${r.type?.toUpperCase()})`).join('\n');
+                    dbRates.map((r, idx) => `• **${r.vendor?.company || r.vendor?.name || 'Verified Vendor'}**: **${r.price.toLocaleString('en-IN')}** ${r.currency || 'INR'} (${r.seaLoadType || r.deliverySpeed || 'Standard'} • ${r.type?.toUpperCase()})`).join('\n');
             } else {
                 rateText = `\n\nℹ️ *Currently no fixed rate card is published for this exact pair in database. You can broadcast your enquiry to get custom bids.*`;
             }
@@ -1220,7 +1810,7 @@ Keep formatting clean with clear markdown bold headers.`;
                 ? `\n\nFound **${dbVendors.length} Verified Forwarders** actively handling this route.`
                 : '';
 
-            botReply = `📋 **Live Freight Search Results:**\n• **Sector:** ${originLabel} → ${destLabel}\n• **Mode:** ${enquiryState.data.mode?.toUpperCase()} Freight\n• **Cargo Load:** ${enquiryState.data.weight}${rateText}${vendorCardsIntro}\n\nClick **"Connect & Book Now"** on any rate card to book directly, or type **"1"** (or click "Broadcast to All Forwarders") to broadcast your enquiry to all matching verified forwarders.`;
+            botReply = `📋 **Live Freight Search Results:**\n• **Sector:** ${originLabel} → ${destLabel}\n• **Mode:** ${enquiryState.data.mode?.toUpperCase()} Freight\n• **Cargo Load:** ${enquiryState.data.weight}${rateText}${vendorCardsIntro}\n\nClick **"Connect Now"** on any rate card to book directly, or type **"1"** (or click "Broadcast to All Forwarders") to broadcast your enquiry to all matching verified forwarders.`;
 
             newContext.enquiryState = enquiryState;
             return res.json({

@@ -7,7 +7,7 @@ import {
     Ship, Plane, Truck, FileText, Star, Award, Globe, Navigation, Clock, X, AlertCircle,
     Paperclip, Upload, Package, Coins, Phone, Mail, Building, Radio
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
 import { COUNTRIES } from '../../utils/countries';
@@ -654,6 +654,7 @@ const RouteSelectorWidget = ({ onSearch }) => {
 
 const VendorAIChatTab = () => {
     const { user } = useAuth();
+    const navigate = useNavigate();
     const [input, setInput] = useState('');
     const [messages, setMessages] = useState([]);
     const [lastContext, setLastContext] = useState(null);
@@ -743,8 +744,40 @@ const VendorAIChatTab = () => {
         setTimeout(() => setCopiedIdx(null), 2000);
     };
 
-    // Open booking form inline inside chat stream
+    // Open booking form inline inside chat stream or redirect to Delhivery order page
     const handleOpenBookingModal = (rate) => {
+        // If this is a Delhivery PTL rate card, redirect straight to the official Delhivery Order Booking Page!
+        if (rate.isDelhivery || (rate.vendor?.company && rate.vendor.company.toLowerCase().includes('delhivery')) || (rate.type === 'land' && lastContext?.enquiryState?.data?.landSubType === 'PTL')) {
+            const ptlData = lastContext?.enquiryState?.data || {};
+            const rolePrefix = user?.role ? `/${user.role}` : '/customer';
+            const orderRoute = `${rolePrefix}/ptl-calculator/order`;
+
+            const parsedWeightKg = parseFloat(String(ptlData.weight || rate.seaLoadType || '20').replace(/[^0-9.]/g, '')) || 20;
+            const boxesPayload = (ptlData.boxes && ptlData.boxes.length > 0)
+                ? ptlData.boxes
+                : [{ id: 1, count: 1, l: 35, b: 35, h: 35 }];
+
+            navigate(orderRoute, {
+                state: {
+                    rateResult: rate.rawEstimate || {
+                        basePrice: rate.price,
+                        finalPrice: rate.price,
+                        breakup: { total: rate.price }
+                    },
+                    boxes: boxesPayload,
+                    totalWeight: parsedWeightKg,
+                    originPin: ptlData.sourcePin || rate.sourcePin || '',
+                    destPin: ptlData.destPin || rate.destPin || '',
+                    paymentMode: ptlData.paymentMode || 'Prepaid',
+                    shipmentAmount: ptlData.shipmentAmount || 1000,
+                    insurance: ptlData.insurance || 'owner',
+                    dropOff: ptlData.dropOff || 'no',
+                    freightMode: ptlData.freightMode || 'fop'
+                }
+            });
+            return;
+        }
+
         const comm = lastContext?.enquiryState?.data?.commodity || '';
         const wt = lastContext?.enquiryState?.data?.weight || '';
         setSelectedRateForBooking(rate);
@@ -896,11 +929,18 @@ const VendorAIChatTab = () => {
             });
 
             // Post confirmation in the chat stream
+            const vendorContactLines = [];
+            if (isBookingAction) {
+                if (vendorObj?.email) vendorContactLines.push(`• **Email:** ${vendorObj.email}`);
+                if (vendorObj?.phone) vendorContactLines.push(`• **Mobile / Phone:** ${vendorObj.phone}`);
+            }
+            const contactBlock = vendorContactLines.length > 0 ? `\n${vendorContactLines.join('\n')}\n` : '\n';
+
             const confirmationMsg = {
                 sender: 'bot',
                 text: isBookingAction
-                    ? `🎉 **Booking Request Placed Successfully!**\n\n• **Vendor:** **${vendorName}**\n• **Route:** ${fromLoc} → ${toLoc}\n• **Booked Price:** ₹${Number(selectedRateForBooking?.price).toLocaleString('en-IN')}\n• **Commodity:** ${bookingForm.commodity} (${bookingForm.cargoWeight})\n\nThe forwarder has been notified with your booking details and will coordinate dispatch schedules promptly!`
-                    : `📢 **Enquiry Broadcast Successfully Initiated!**\n\n• **Route:** ${fromLoc} → ${toLoc}\n• **Cargo Mode:** ${type.toUpperCase()}\n• **Commodity:** ${bookingForm.commodity} (${bookingForm.cargoWeight})\n${bookingForm.targetPrice ? `• **Target Price:** ₹${Number(bookingForm.targetPrice).toLocaleString('en-IN')}\n` : ''}\nYour cargo enquiry has been delivered to all matching verified forwarders on this route!`
+                    ? `🎉 **Booking Request Placed Successfully!**\n\n• **Vendor:** **${vendorName}**${contactBlock}• **Route:** ${fromLoc} → ${toLoc}\n• **Booked Price:** ${Number(selectedRateForBooking?.price).toLocaleString('en-IN')}\n• **Commodity:** ${bookingForm.commodity} (${bookingForm.cargoWeight})\n\nThe forwarder has been notified with your booking details and will coordinate dispatch schedules promptly!`
+                    : `📢 **Enquiry Broadcast Successfully Initiated!**\n\n• **Route:** ${fromLoc} → ${toLoc}\n• **Cargo Mode:** ${type.toUpperCase()}\n• **Commodity:** ${bookingForm.commodity} (${bookingForm.cargoWeight})\n${bookingForm.targetPrice ? `• **Target Price:** ${Number(bookingForm.targetPrice).toLocaleString('en-IN')}\n` : ''}\nYour cargo enquiry has been delivered to all matching verified forwarders on this route!`
             };
             setMessages(prev => [...prev, confirmationMsg]);
         } catch (err) {
@@ -1332,7 +1372,7 @@ const VendorAIChatTab = () => {
                                                         className="flex-1 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-xs rounded-lg transition-all shadow-xs hover:shadow-sm flex items-center justify-center gap-1.5 cursor-pointer uppercase tracking-wider"
                                                     >
                                                         <CheckCircle2 className="w-3.5 h-3.5" />
-                                                        <span>Connect & Book Now</span>
+                                                        <span>Connect Now</span>
                                                     </button>
                                                 </div>
                                             </div>
