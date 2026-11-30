@@ -398,16 +398,24 @@ exports.getVendorEnquiries = async (req, res) => {
                         });
                     }
 
+                    // For unpaid vendors: Do not show enquiries reserved exclusively for paid vendors (paidVendorOnly)
+                    const paidOnlyCondition = !isPaidPlan ? { paidVendorOnly: { $ne: true } } : {};
+
                     query = {
                         isDirect: true,
                         isBroadcasted: true,
+                        ...paidOnlyCondition,
                         $or: directOrConditions
                     };
                 } else if (type === 'b2b') {
                     const vendorIds = await User.find({ role: 'vendor' }).distinct('_id');
+                    // For unpaid vendors: Do not show enquiries reserved exclusively for paid vendors
+                    const paidOnlyCondition = !isPaidPlan ? { paidVendorOnly: { $ne: true } } : {};
+
                     query = {
                         isDirect: true,
                         isBroadcasted: true,
+                        ...paidOnlyCondition,
                         $or: [
                             { client: { $in: vendorIds, $ne: req.user.id } },
                             { isPremiumCustomerLead: true }
@@ -1000,7 +1008,11 @@ exports.getVendorStats = async (req, res) => {
                         query = { vendor: new mongoose.Types.ObjectId(req.user.id), isDirect: false, isBroadcasted: true };
                     } else {
                         // Marketplace enquiries. Only visible if broadcasted.
-                        query = { isDirect: true, client: { $ne: new mongoose.Types.ObjectId(req.user.id) }, isBroadcasted: true };
+                        const hasActivePlan = currentUser.activePlan && currentUser.planEndDate && new Date(currentUser.planEndDate) > new Date();
+                        const isPaid = hasActivePlan && currentUser.activePlan && currentUser.activePlan.price > 0 && (!currentUser.activePlan.name || currentUser.activePlan.name.toLowerCase() !== 'vendor lite');
+                        const paidOnlyCondition = !isPaid ? { paidVendorOnly: { $ne: true } } : {};
+
+                        query = { isDirect: true, client: { $ne: new mongoose.Types.ObjectId(req.user.id) }, isBroadcasted: true, ...paidOnlyCondition };
                     }
                 }
             } else {
@@ -1317,7 +1329,12 @@ const triggerVendorBroadcast = async (enquiryId) => {
                         // Check if vendor has an active paid plan for SMS
                         const hasActivePlan = vendorUser.activePlan && vendorUser.planEndDate && new Date(vendorUser.planEndDate) > new Date();
                         const isPaidPlan = hasActivePlan && vendorUser.activePlan.price > 0 && (!vendorUser.activePlan.name || vendorUser.activePlan.name.toLowerCase() !== 'vendor lite');
-                        if (isPaidPlan) {
+                        // If this enquiry is re-posted exclusively for paid vendors, strictly skip non-paid vendors
+                    if (enquiry.paidVendorOnly && !isPaidPlan) {
+                        return; // skip unpaid vendor
+                    }
+
+                    if (isPaidPlan) {
                             const { sendNewEnquiryVendorSMS } = require('../services/notificationService');
                             sendNewEnquiryVendorSMS(vendorUser.phone, vendorName, {
                                 cargoType: sanitizedType,
@@ -1368,6 +1385,11 @@ const triggerVendorBroadcast = async (enquiryId) => {
 
                     const isChinaVendor = (vendorUser.country && /china/i.test(vendorUser.country)) || (vendorUser.serviceLocations && vendorUser.serviceLocations.some(loc => chinaRegex.test(loc)));
                     const isFreeChinaVendor = !isPaidPlan && isChinaEnquiry && isChinaVendor;
+
+                    // If this enquiry is re-posted exclusively for paid vendors, strictly skip non-paid vendors
+                    if (enquiry.paidVendorOnly && !isPaidPlan) {
+                        return; // skip unpaid vendor
+                    }
 
                     if (isPaidPlan) {
                         if (vendorUser.email) {

@@ -137,6 +137,61 @@ const initCronJobs = () => {
             console.error('[CRON ERROR] Scheduled broadcast cron job:', error);
         }
     });
+
+    // Run every 10 minutes: Check for enquiries not accepted within 48 hours and re-post them
+    // CRITICAL: Applies ONLY to enquiries created on or after 1 December 2026 (00:00:00 IST / UTC cutoff)
+    // Rule:
+    // 1. Mention "Non-Accepted" badge
+    // 2. Set paidVendorOnly = true (only vendors with paid plan price > 0 see it)
+    // 3. Reset createdAt to Date.now() so it moves to the top of the list
+    // 4. In-app bell notification (no WhatsApp spam)
+    cron.schedule('*/10 * * * *', async () => {
+        try {
+            const Enquiry = require('../models/Enquiry');
+            const now = new Date();
+            const fortyEightHoursAgo = new Date(now.getTime() - 48 * 60 * 60 * 1000);
+            const CUTOFF_START_DATE = new Date('2026-12-01T00:00:00.000+05:30'); // 1 Dec 2026
+
+            // Find enquiries created ON OR AFTER 1 Dec 2026, older than 48 hours, that:
+            // - are broadcasted (or active direct enquiries)
+            // - have not been accepted yet (status !== 'Accepted' and no responses with status === 'Accepted')
+            // - haven't been re-broadcasted yet
+            const unacceptedEnquiries = await Enquiry.find({
+                createdAt: { $gte: CUTOFF_START_DATE, $lte: fortyEightHoursAgo },
+                status: { $ne: 'Accepted' },
+                isRebroadcast: { $ne: true },
+                isBroadcasted: true,
+                responses: { $not: { $elemMatch: { status: 'Accepted' } } }
+            });
+
+            if (unacceptedEnquiries && unacceptedEnquiries.length > 0) {
+                console.log(`[CRON] Found ${unacceptedEnquiries.length} unaccepted enquiry(s) created on/after 1 Dec 2026 older than 48 hours to re-post.`);
+
+                for (const enq of unacceptedEnquiries) {
+                    const originalDate = enq.originalCreatedAt || enq.createdAt;
+                    enq.isRebroadcast = true;
+                    enq.rebroadcastAt = new Date();
+                    enq.paidVendorOnly = true;
+                    enq.originalCreatedAt = originalDate;
+                    enq.createdAt = new Date(); // Re-set creation date so it appears at the very top of paid vendor's list
+                    await enq.save();
+
+                    console.log(`[CRON] Re-posted enquiry ${enq._id} exclusively for paid vendors with refreshed createdAt.`);
+
+                    // In-app bell notification to eligible vendors (without sending mass WhatsApp)
+                    const { broadcastVendorNotification } = require('../utils/notificationService');
+                    broadcastVendorNotification(
+                        `⚡ Exclusive Non-Accepted Enquiry available for ${enq.type?.toUpperCase()} freight (${enq.fromLocation} → ${enq.toLocation})`,
+                        'info',
+                        '/vendor/direct-enquiries',
+                        enq.type
+                    ).catch(err => console.error('Error sending rebroadcast bell notification:', err));
+                }
+            }
+        } catch (err) {
+            console.error('[CRON ERROR] 48-Hour Unaccepted Enquiry Rebroadcast Cron:', err);
+        }
+    });
 };
 
 module.exports = { initCronJobs };

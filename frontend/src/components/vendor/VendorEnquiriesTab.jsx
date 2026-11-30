@@ -766,6 +766,12 @@ const VendorEnquiriesTab = ({ title, type }) => {
                               : maskCompanyName(enq.guestCompany || enq.guestName || enq.client?.company || enq.client?.name)
                             }
                           </h4>
+                          {enq.isRebroadcast && (
+                            <span className="bg-rose-100 text-rose-800 text-[8.5px] font-black px-2.5 py-1 rounded-md border border-rose-300 uppercase tracking-wider flex items-center gap-1 shadow-xs animate-pulse">
+                              <span className="w-1.5 h-1.5 rounded-full bg-rose-600"></span>
+                              Non-Accepted
+                            </span>
+                          )}
                           {enq.clientCreditRequired && (
                             <span className="bg-amber-100 text-amber-800 text-[8px] font-black px-2 py-0.5 rounded-md border border-amber-200 uppercase tracking-wider">
                               Credit Required

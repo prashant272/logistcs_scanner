@@ -215,6 +215,22 @@ const enquirySchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
+    isRebroadcast: {
+        type: Boolean,
+        default: false
+    },
+    rebroadcastAt: {
+        type: Date,
+        default: null
+    },
+    paidVendorOnly: {
+        type: Boolean,
+        default: false
+    },
+    originalCreatedAt: {
+        type: Date,
+        default: null
+    },
     createdAt: {
         type: Date,
         default: Date.now
