@@ -5,6 +5,7 @@ const bcrypt = require('bcryptjs');
 const ActivityLog = require('../models/ActivityLog');
 const { handleSignupNotification, sendSMS, sendWhatsAppOTP, sendEmail, sendVendorWelcomeEmail, sendVendorRegistrationAdminAlert } = require('../services/notificationService');
 const { normalizeLocationInput } = require('../utils/locationNormalizer');
+const { clearExpiredPlanOnUserDoc, getDefaultFreePlan } = require('../utils/planUtils');
 
 // Generate JWT
 const generateToken = (id) => {
@@ -175,6 +176,14 @@ exports.verifyOTP = async (req, res) => {
             }
         }
         user.lastLoginSource = detectedSource;
+        if (user.activePlan && user.planEndDate && new Date(user.planEndDate) <= new Date()) {
+            const freePlan = await getDefaultFreePlan(user.role);
+            if (clearExpiredPlanOnUserDoc(user, freePlan) && freePlan) {
+                user.activePlan = freePlan;
+            }
+        } else {
+            clearExpiredPlanOnUserDoc(user);
+        }
         await user.save();
 
         // Send Welcome SMS if from India
@@ -218,6 +227,10 @@ exports.verifyOTP = async (req, res) => {
             isVerified: user.isVerified,
             walletBalance: user.walletBalance || 0,
             activePlan: user.activePlan,
+            planStartDate: user.planStartDate,
+            planEndDate: user.planEndDate,
+            topupEnquiryLimit: user.topupEnquiryLimit || 0,
+            topupPlanEndDate: user.topupPlanEndDate,
             parentCompany: user.parentCompany,
             token: generateToken(user.id)
         });
@@ -316,6 +329,14 @@ exports.loginUser = async (req, res) => {
                 }
             }
             user.lastLoginSource = detectedSource;
+            if (user.activePlan && user.planEndDate && new Date(user.planEndDate) <= new Date()) {
+                const freePlan = await getDefaultFreePlan(user.role);
+                if (clearExpiredPlanOnUserDoc(user, freePlan) && freePlan) {
+                    user.activePlan = freePlan;
+                }
+            } else {
+                clearExpiredPlanOnUserDoc(user);
+            }
 
             await user.save();
 
@@ -332,6 +353,10 @@ exports.loginUser = async (req, res) => {
                 isVerified: user.isVerified,
                 walletBalance: user.walletBalance || 0,
                 activePlan: user.activePlan,
+                planStartDate: user.planStartDate,
+                planEndDate: user.planEndDate,
+                topupEnquiryLimit: user.topupEnquiryLimit || 0,
+                topupPlanEndDate: user.topupPlanEndDate,
                 parentCompany: user.parentCompany,
                 token: generateToken(user.id)
             });
@@ -357,20 +382,34 @@ exports.getUserProfile = async (req, res) => {
             });
         }
         let user = await User.findById(req.user.id).select('-password').populate('activePlan').populate('assignedRM').populate('parentCompany', 'company gst pan');
-        if (user && !req.user.impersonated) {
-            user.lastActive = new Date();
-
-            // Check for Pre Approved 4-day expiry
-            if (user.verificationStatus === 'Pre Approved' && user.preApprovedAt) {
-                const diffTime = Math.abs(new Date() - new Date(user.preApprovedAt));
-                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-                if (diffDays > 4) {
-                    user.verificationStatus = 'Pending';
-                    user.preApprovedAt = null;
+        if (user) {
+            let planExpiredChanged = false;
+            if (user.activePlan && user.planEndDate && new Date(user.planEndDate) <= new Date()) {
+                const freePlan = await getDefaultFreePlan(user.role);
+                planExpiredChanged = clearExpiredPlanOnUserDoc(user, freePlan);
+                if (planExpiredChanged && freePlan) {
+                    user.activePlan = freePlan;
                 }
+            } else {
+                planExpiredChanged = clearExpiredPlanOnUserDoc(user);
             }
+            if (!req.user.impersonated) {
+                user.lastActive = new Date();
 
-            await user.save().catch(err => console.error("Error saving user:", err));
+                // Check for Pre Approved 4-day expiry
+                if (user.verificationStatus === 'Pre Approved' && user.preApprovedAt) {
+                    const diffTime = Math.abs(new Date() - new Date(user.preApprovedAt));
+                    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                    if (diffDays > 4) {
+                        user.verificationStatus = 'Pending';
+                        user.preApprovedAt = null;
+                    }
+                }
+
+                await user.save().catch(err => console.error("Error saving user:", err));
+            } else if (planExpiredChanged) {
+                await user.save().catch(err => console.error("Error saving expired plan:", err));
+            }
         }
         
         let hasNewUpdate = false;

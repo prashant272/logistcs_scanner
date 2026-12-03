@@ -11,6 +11,7 @@ import { useAuth } from '../../context/AuthContext';
 import useSEO from '../../hooks/useSEO';
 import ReactCountryFlag from "react-country-flag";
 import { useLocations } from '../../services/LocationService';
+import { isPlanActive, isActivePaidPlan } from '../../utils/planHelpers';
 
 const VendorPublicProfile = () => {
     const { id } = useParams();
@@ -306,15 +307,14 @@ const VendorPublicProfile = () => {
         );
     }
 
-    const isVendorProfileLite = vendor.activePlan?.name && vendor.activePlan.name.toLowerCase() === 'vendor lite';
+    const isVendorProfileLite = isPlanActive(vendor) && vendor.activePlan?.name && vendor.activePlan.name.toLowerCase() === 'vendor lite';
     const isVerified = vendor.isVerified && !isVendorProfileLite;
 
     const renderContactDetail = (value, isName = false) => {
         if (!value) return 'N/A';
         if (user?.role === 'admin' || user?._id === vendor?._id) return value;
         if (user?.role === 'vendor' || user?.role === 'vendor-sub') {
-            const isVendorLite = user?.activePlan?.name && user.activePlan.name.toLowerCase() === 'vendor lite';
-            if (user?.activePlan && user.activePlan.price > 0 && !isVendorLite) {
+            if (isActivePaidPlan(user)) {
                 if (isName) return value.charAt(0) + '***';
                 return value;
             }

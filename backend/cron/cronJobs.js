@@ -3,11 +3,26 @@ const InvoiceRequest = require('../models/InvoiceRequest');
 const User = require('../models/User');
 const WalletTransaction = require('../models/WalletTransaction');
 const { sendNotification, sendEmail } = require('../utils/notificationService');
+const { expireAllOutdatedPlans } = require('../utils/planUtils');
 
 const PENALTY_AMOUNT_PER_DAY = 500;
 const CREDIT_SCORE_DEDUCTION = 10;
 
 const initCronJobs = () => {
+    // Expire outdated plans immediately on startup and every hour
+    const runPlanExpiryCheck = async () => {
+        try {
+            const { expiredPlansCount, expiredTopupsCount } = await expireAllOutdatedPlans();
+            if (expiredPlansCount > 0 || expiredTopupsCount > 0) {
+                console.log(`[CRON] Auto-expired ${expiredPlansCount} plan(s) and ${expiredTopupsCount} top-up(s).`);
+            }
+        } catch (err) {
+            console.error('[CRON ERROR] Plan expiry check:', err);
+        }
+    };
+    runPlanExpiryCheck();
+    cron.schedule('0 * * * *', runPlanExpiryCheck);
+
     // Run every day at midnight (00:00)
     cron.schedule('0 0 * * *', async () => {
         console.log('[CRON] Running daily penalty and reminder checks...');

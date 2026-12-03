@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useEnquiries } from '../../services/EnquiryService';
 import { useAuth } from '../../context/AuthContext';
+import { isActivePaidPlan } from '../../utils/planHelpers';
 
 const VendorBookingsTab = ({ title = 'Bookings', type = 'my' }) => {
   const { user } = useAuth();
@@ -523,7 +524,7 @@ const VendorBookingsTab = ({ title = 'Bookings', type = 'my' }) => {
                             <h4 className="text-xs font-black text-slate-800 uppercase tracking-tight">
                               {resp.vendor?.company || resp.vendor?.name || 'Unknown Vendor'}
                             </h4>
-                            {resp.vendor?.activePlan && resp.vendor.activePlan.price > 0 && resp.vendor.activePlan.name?.toLowerCase() !== 'vendor lite' && (
+                            {isActivePaidPlan(resp.vendor) && (
                               <div title={resp.vendor.activePlan.name} className="inline-flex items-center gap-1 bg-emerald-50/80 border border-emerald-200 text-emerald-700 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider shadow-sm">
                                 <CheckCircle2 size={10} />
                                 Verified Vendor

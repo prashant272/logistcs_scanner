@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { X, Phone, Mail, User as UserIcon } from 'lucide-react';
+import { isActivePaidPlan } from '../../utils/planHelpers';
 
 const FreeVendorRMPopup = ({ user }) => {
     const [show, setShow] = useState(false);
 
     useEffect(() => {
-        // Check if the vendor is a "free" vendor
-        // Assuming a free vendor means no active plan or plan name contains "free"
-        const isFree = !user?.activePlan || (user?.activePlan?.name && (user.activePlan.name.toLowerCase().includes('free') || user.activePlan.name.toLowerCase() === 'vendor lite'));
+        // Check if the vendor is a "free" vendor (or expired paid plan)
+        const isFree = !isActivePaidPlan(user);
         
         // Show popup if they are free
         if (isFree) {

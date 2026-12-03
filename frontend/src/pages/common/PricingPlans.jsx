@@ -3,6 +3,7 @@ import axios from 'axios';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { ShieldCheck, Loader2, Calendar, CheckCircle, FileText, Wallet, CreditCard, ArrowRight, AlertCircle } from 'lucide-react';
+import { isPlanActive, isActivePaidPlan, isAnyActivePaidPlan, formatPlanDate as formatHelperPlanDate } from '../../utils/planHelpers';
 
 const PricingPlans = () => {
     const { user, updateProfile } = useAuth();
@@ -361,9 +362,12 @@ const PricingPlans = () => {
         );
     }
 
-    // Determine current active plan details
-    const activePlanId = user?.activePlan?._id || user?.activePlan;
-    const activePlanName = user?.activePlan?.name || (activePlanId ? 'Premium Plan' : 'Free Trial Tier');
+    // Determine current active plan details (ignoring expired plans)
+    const planActive = isPlanActive(user);
+    const isPaidActive = isAnyActivePaidPlan(user);
+    const isEligibleForTopup = isActivePaidPlan(user);
+    const activePlanId = planActive ? (user?.activePlan?._id || user?.activePlan) : null;
+    const activePlanName = planActive ? (user?.activePlan?.name || 'Premium Plan') : 'Free Trial Tier';
 
     // Sort plans: Active plan first, then by price ascending
     const sortedPlans = [...plans].sort((a, b) => {
@@ -415,38 +419,44 @@ const PricingPlans = () => {
                             <ShieldCheck className="text-emerald-500 w-5 h-5" /> {activePlanName}
                         </h3>
                     </div>
-                    <div className={`px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider ${activePlanId && user?.activePlan?.price > 0 ? 'bg-emerald-50 border border-emerald-100 text-emerald-600' : 'bg-amber-50 border border-amber-100 text-amber-600'
+                    <div className={`px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider ${isPaidActive ? 'bg-emerald-50 border border-emerald-100 text-emerald-600' : 'bg-amber-50 border border-amber-100 text-amber-600'
                         }`}>
-                        {activePlanId && user?.activePlan?.price > 0 ? 'Premium Subscribed' : 'Free Tier Active'}
+                        {isPaidActive ? 'Premium Subscribed' : 'Free Tier Active'}
                     </div>
                 </div>
 
                 {/* Stat Grid displaying plan details */}
-                <div className={`grid grid-cols-2 ${user?.role === 'customer' ? 'sm:grid-cols-3' : 'sm:grid-cols-4'} gap-4 text-xs`}>
+                <div className={`grid grid-cols-2 ${user?.role === 'customer' ? 'sm:grid-cols-4' : 'sm:grid-cols-5'} gap-3 text-xs`}>
                     <div className="bg-slate-50/70 p-3 rounded-2xl border border-slate-100/50">
                         <span className="text-[8px] font-black text-slate-400 uppercase tracking-wider block">Price Paid</span>
                         <span className="font-extrabold text-slate-800 text-sm mt-0.5 block">
-                            {user?.activePlan?.price !== undefined ? getPlanDisplayPrice(user.activePlan).text : '0'}
+                            {planActive && user?.activePlan?.price !== undefined ? getPlanDisplayPrice(user.activePlan).text : '0'}
                         </span>
                     </div>
                     <div className="bg-slate-50/70 p-3 rounded-2xl border border-slate-100/50">
                         <span className="text-[8px] font-black text-slate-400 uppercase tracking-wider block">Billing Cycle</span>
                         <span className="font-extrabold text-slate-800 text-sm mt-0.5 block capitalize">
-                            {user?.activePlan?.duration || 'Yearly'}
+                            {planActive && user?.activePlan?.duration ? user.activePlan.duration : 'Yearly'}
                         </span>
                     </div>
                     {user?.role !== 'customer' && (
                         <div className="bg-slate-50/70 p-3 rounded-2xl border border-slate-100/50">
                             <span className="text-[8px] font-black text-slate-400 uppercase tracking-wider block">Enquiry Limit</span>
                             <span className="font-extrabold text-slate-800 text-xs mt-0.5 block">
-                                {user?.activePlan?.inquiryLimit && user?.activePlan?.price > 0 ? `${user.activePlan.inquiryLimit + (user?.topupEnquiryLimit || 0)} Enquiries Per month` : `${5 + (user?.topupEnquiryLimit || 0)} Enquiries Annually`}
+                                {planActive && user?.activePlan?.inquiryLimit && user?.activePlan?.price > 0 ? `${user.activePlan.inquiryLimit + (user?.topupEnquiryLimit || 0)} Enquiries Per month` : `${5 + (user?.topupEnquiryLimit || 0)} Enquiries Annually`}
                             </span>
                         </div>
                     )}
                     <div className="bg-slate-50/70 p-3 rounded-2xl border border-slate-100/50">
-                        <span className="text-[8px] font-black text-slate-400 uppercase tracking-wider block">Valid Until</span>
+                        <span className="text-[8px] font-black text-slate-400 uppercase tracking-wider block">Start Date</span>
                         <span className="font-extrabold text-slate-800 text-[11px] mt-0.5 block">
-                            {user?.planEndDate ? formatDate(user.planEndDate) : 'Lifetime Free'}
+                            {isPaidActive && user?.planStartDate ? formatHelperPlanDate(user.planStartDate) : (isPaidActive ? 'N/A' : 'Free')}
+                        </span>
+                    </div>
+                    <div className="bg-slate-50/70 p-3 rounded-2xl border border-slate-100/50">
+                        <span className="text-[8px] font-black text-slate-400 uppercase tracking-wider block">Valid Until</span>
+                        <span className="font-extrabold text-emerald-700 text-[11px] mt-0.5 block">
+                            {planActive && user?.planEndDate ? formatDate(user.planEndDate) : 'Lifetime Free'}
                         </span>
                     </div>
                 </div>
@@ -646,15 +656,15 @@ const PricingPlans = () => {
                                     </div>
                                     <button
                                         type="button"
-                                        disabled={upgradingId === plan._id || !user?.activePlan?.price || user.activePlan.price <= 0 || (user.activePlan.name && user.activePlan.name.toLowerCase() === 'vendor lite')}
+                                        disabled={upgradingId === plan._id || !isEligibleForTopup}
                                         onClick={() => handleUpgrade(plan._id)}
                                         className="w-full flex justify-center items-center py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-300 cursor-pointer bg-purple-600 hover:bg-purple-700 text-white shadow-md shadow-purple-600/20 disabled:opacity-50 disabled:cursor-not-allowed"
-                                        title={(!user?.activePlan?.price || user.activePlan.price <= 0 || (user.activePlan.name && user.activePlan.name.toLowerCase() === 'vendor lite')) ? 'You must be on a paid Premium Plan to buy a Top-up' : ''}
+                                        title={!isEligibleForTopup ? 'You must be on a paid Premium Plan to buy a Top-up' : ''}
                                     >
                                         {upgradingId === plan._id ? (
                                             <Loader2 className="w-4 h-4 animate-spin" />
                                         ) : (
-                                            (!user?.activePlan?.price || user.activePlan.price <= 0 || (user.activePlan.name && user.activePlan.name.toLowerCase() === 'vendor lite')) ? 'Requires Paid Plan' : 'Buy Top-up'
+                                            !isEligibleForTopup ? 'Requires Paid Plan' : 'Buy Top-up'
                                         )}
                                     </button>
                                 </div>

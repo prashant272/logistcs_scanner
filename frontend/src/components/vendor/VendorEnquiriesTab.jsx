@@ -10,6 +10,7 @@ import { useEnquiries } from '../../services/EnquiryService';
 import useInfiniteScroll from '../../hooks/useInfiniteScroll';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../api/axios';
+import { isPlanActive, isActivePaidPlan } from '../../utils/planHelpers';
 
 const cleanCompanyName = (rawName) => {
   if (!rawName) return 'Customer';
@@ -59,8 +60,9 @@ const VendorEnquiriesTab = ({ title, type }) => {
   const location = useLocation();
   const { user } = useAuth();
 
-  const isVendorLite = user && user.activePlan && user.activePlan.name && user.activePlan.name.toLowerCase() === 'vendor lite';
-  const isPaidVendor = user && user.activePlan && user.activePlan.price > 0 && !isVendorLite;
+  const planActive = isPlanActive(user);
+  const isVendorLite = planActive && user?.activePlan?.name && user.activePlan.name.toLowerCase() === 'vendor lite';
+  const isPaidVendor = isActivePaidPlan(user);
 
   let b2bErrorMessage = 'This feature is only for paid vendors. Please upgrade your plan to see these enquiries.';
   if (isVendorLite) {

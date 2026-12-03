@@ -209,7 +209,7 @@ router.get('/public-vendors-search', async (req, res) => {
         }
 
         const vendors = await User.find(query)
-            .select('_id company name city country verificationStatus activePlan')
+            .select('_id company name city country verificationStatus activePlan planEndDate')
             .populate('activePlan')
             .lean();
 
@@ -223,12 +223,15 @@ router.get('/public-vendors-search', async (req, res) => {
             return 1000000000 + Math.abs(hash);
         };
 
-        let results = vendors.map(v => ({
-            ...v,
-            lsid: getLSID(v._id),
-            organizationName: v.company || v.name || 'N/A',
-            isVerified: v.activePlan && v.activePlan.price > 0 && (!v.activePlan.name || v.activePlan.name.toLowerCase() !== 'vendor lite'),
-        }));
+        let results = vendors.map(v => {
+            const isPlanActive = v.activePlan && (!v.planEndDate || new Date(v.planEndDate) > new Date());
+            return {
+                ...v,
+                lsid: getLSID(v._id),
+                organizationName: v.company || v.name || 'N/A',
+                isVerified: isPlanActive && v.activePlan.price > 0 && (!v.activePlan.name || v.activePlan.name.toLowerCase() !== 'vendor lite'),
+            };
+        });
 
         if (lsid) {
             const cleanLsid = lsid.replace(/[^0-9]/g, '');
@@ -298,7 +301,8 @@ router.get('/public-vendors-search/:id/details', async (req, res) => {
             return 1000000000 + Math.abs(hash);
         };
 
-        const isVerified = targetVendor.activePlan && targetVendor.activePlan.price > 0 && (!targetVendor.activePlan.name || targetVendor.activePlan.name.toLowerCase() !== 'vendor lite');
+        const isPlanActive = targetVendor.activePlan && (!targetVendor.planEndDate || new Date(targetVendor.planEndDate) > new Date());
+        const isVerified = isPlanActive && targetVendor.activePlan.price > 0 && (!targetVendor.activePlan.name || targetVendor.activePlan.name.toLowerCase() !== 'vendor lite');
 
         // Calculate Complaints Stats
         const Complaint = require('../models/Complaint');

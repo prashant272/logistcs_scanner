@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useEnquiries } from '../../services/EnquiryService';
 import AdBanner from '../shared/AdBanner';
+import { isAnyActivePaidPlan } from '../../utils/planHelpers';
 
 const CustomerEnquiriesTab = ({ title, type }) => {
   const {
@@ -195,7 +196,7 @@ const CustomerEnquiriesTab = ({ title, type }) => {
                           <span className="text-[10px] font-black text-amber-600 uppercase tracking-widest block">Shipment Booking</span>
                           <h4 className="text-sm font-extrabold text-slate-800 leading-tight flex items-center gap-2">
                             {enq.vendor ? (enq.vendor.company || enq.vendor.name) : 'Pending Carrier Assignment'}
-                            {enq.vendor?.activePlan?.price > 0 && (
+                            {isAnyActivePaidPlan(enq.vendor) && (
                               <span className="bg-emerald-100 text-emerald-700 text-[10px] font-black uppercase px-2 py-0.5 rounded-full flex items-center gap-1">
                                 <CheckCircle2 size={10} /> Verified
                               </span>
@@ -226,7 +227,7 @@ const CustomerEnquiriesTab = ({ title, type }) => {
                         <div className="text-xs space-y-1.5 font-bold">
                           <div className="text-slate-800 font-black flex items-center gap-2 cursor-pointer hover:text-[#0066FF]" onClick={() => setSelectedVendor(enq.vendor)}>
                             {enq.vendor ? (enq.vendor.company || enq.vendor.name) : 'N/A'}
-                            {enq.vendor?.activePlan?.price > 0 && (
+                            {isAnyActivePaidPlan(enq.vendor) && (
                               <span className="bg-emerald-100 text-emerald-700 text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full flex items-center gap-1">
                                 <CheckCircle2 size={9} /> Verified
                               </span>
@@ -499,7 +500,7 @@ const CustomerEnquiriesTab = ({ title, type }) => {
               
               <h3 className="text-2xl font-black text-slate-900 mb-1 flex items-center gap-2">
                 {selectedVendor.company || selectedVendor.name || 'Vendor Details'}
-                {selectedVendor.activePlan?.price > 0 && (
+                {isAnyActivePaidPlan(selectedVendor) && (
                   <span className="bg-emerald-100 text-emerald-700 text-xs font-black uppercase px-2 py-1 rounded-full flex items-center gap-1">
                     <CheckCircle2 size={12} /> Verified
                   </span>
@@ -584,7 +585,7 @@ const CustomerEnquiriesTab = ({ title, type }) => {
                     <div>
                       <div className="flex items-center gap-1.5">
                         <span className="text-sm text-[#0B1E43] group-hover:text-[#0066FF] transition-colors">{resp.vendor?.company || resp.vendor?.name || 'Vendor'}</span>
-                        {resp.vendor?.activePlan?.price > 0 && (
+                        {isAnyActivePaidPlan(resp.vendor) && (
                           <span className="bg-emerald-100 text-emerald-700 text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full flex items-center gap-1">
                             <CheckCircle2 size={10} /> Verified
                           </span>

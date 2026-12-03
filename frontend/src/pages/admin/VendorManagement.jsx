@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { COUNTRIES } from '../../utils/countries';
+import { isPlanActive, isAnyActivePaidPlan, formatPlanDate } from '../../utils/planHelpers';
 
 const getCountryFromPhone = (phone) => {
   if (!phone) return '';
@@ -310,7 +311,7 @@ const VendorManagement = () => {
       alert('Plan updated successfully!');
 
       // Update local state
-      setVendors(prev => prev.map(v => v._id === vendorId ? { ...v, activePlan: data.vendor.activePlan, planEndDate: data.vendor.planEndDate, topupEnquiryLimit: data.vendor.topupEnquiryLimit } : v));
+      setVendors(prev => prev.map(v => v._id === vendorId ? { ...v, activePlan: data.vendor.activePlan, planStartDate: data.vendor.planStartDate, planEndDate: data.vendor.planEndDate, topupEnquiryLimit: data.vendor.topupEnquiryLimit } : v));
     } catch (err) {
       console.error('Update plan failed:', err);
       alert(err.response?.data?.message || 'Failed to update plan');
@@ -734,8 +735,10 @@ const VendorManagement = () => {
         "Services": v.services && v.services.length > 0 ? v.services.join(', ') : 'None',
         "Status": v.verificationStatus || 'Pending',
         "Created At": new Date(v.createdAt).toLocaleDateString(),
-        "Plan": v.activePlan?.name || 'Basic',
-        "Enquiry Limit": (v.activePlan?.inquiryLimit || 5) + (v.topupEnquiryLimit || 0),
+        "Plan": isPlanActive(v) ? (v.activePlan?.name || 'Basic') : 'Free Plan',
+        "Plan Start Date": isAnyActivePaidPlan(v) && v.planStartDate ? formatPlanDate(v.planStartDate) : 'N/A',
+        "Plan End Date": isAnyActivePaidPlan(v) && v.planEndDate ? formatPlanDate(v.planEndDate) : 'N/A',
+        "Enquiry Limit": (isPlanActive(v) ? (v.activePlan?.inquiryLimit || 5) : 5) + (v.topupEnquiryLimit || 0),
         "Last Login": v.lastActive ? new Date(v.lastActive).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'N/A',
         "Login Source": v.lastLoginSource === 'app' ? 'App' : (v.lastLoginSource === 'web' ? 'Web' : 'N/A'),
         "Assigned RM": v.assignedRM?.name || rms.find(rm => rm._id === (typeof v.assignedRM === 'object' ? v.assignedRM?._id : v.assignedRM))?.name || 'Not Assigned'
@@ -1020,7 +1023,9 @@ const VendorManagement = () => {
                 {filteredVendors.map((vendor, index) => {
                   const firstName = vendor.firstName || vendor.name?.split(' ')[0] || 'N/A';
                   const lastName = vendor.lastName || vendor.name?.split(' ').slice(1).join(' ') || 'N/A';
-                  const baseLimit = vendor.activePlan?.inquiryLimit || 5;
+                  const planActive = isPlanActive(vendor);
+                  const isPaidPlan = isAnyActivePaidPlan(vendor);
+                  const baseLimit = (planActive ? vendor.activePlan?.inquiryLimit : null) || 5;
                   const totalLimit = baseLimit + (vendor.topupEnquiryLimit || 0);
 
                   return (
@@ -1124,11 +1129,27 @@ const VendorManagement = () => {
                         {vendor.createdAt ? new Date(vendor.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A'}
                       </td>
                       {/* New Columns */}
-                      <td className="p-4 text-slate-700">
-                        {vendor.activePlan && vendor.activePlan.name ? (
-                          <span className="bg-purple-100 text-purple-700 px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider">
-                            {vendor.activePlan.name}
-                          </span>
+                      <td className="p-4 text-slate-700 whitespace-nowrap">
+                        {planActive && vendor.activePlan?.name ? (
+                          <div className="space-y-1">
+                            <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${
+                              isPaidPlan ? 'bg-purple-100 text-purple-700' : 'bg-slate-100 text-slate-600'
+                            }`}>
+                              {vendor.activePlan.name}
+                            </span>
+                            {isPaidPlan && (
+                              <div className="text-[10px] leading-tight text-slate-500 font-bold space-y-0.5">
+                                <div>
+                                  <span className="text-slate-400">Start:</span>{' '}
+                                  <span className="text-slate-700">{vendor.planStartDate ? formatPlanDate(vendor.planStartDate) : 'N/A'}</span>
+                                </div>
+                                <div>
+                                  <span className="text-slate-400">End:</span>{' '}
+                                  <span className="text-emerald-700">{vendor.planEndDate ? formatPlanDate(vendor.planEndDate) : 'N/A'}</span>
+                                </div>
+                              </div>
+                            )}
+                          </div>
                         ) : (
                           <span className="bg-slate-100 text-slate-500 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider">
                             Free Plan
@@ -1138,7 +1159,7 @@ const VendorManagement = () => {
                       <td className="p-4 text-center">
                         <select
                           disabled={updatingPlanId === vendor._id}
-                          value={vendor.activePlan?._id || ''}
+                          value={planActive ? (vendor.activePlan?._id || '') : ''}
                           onChange={(e) => handleAssignPlan(vendor._id, e.target.value)}
                           className="bg-white border border-slate-200/80 rounded-xl px-2 py-1.5 text-[10px] text-slate-700 font-bold focus:outline-none focus:border-[#0066FF] focus:ring-1 focus:ring-[#0066FF] transition-all cursor-pointer shadow-sm w-32"
                         >

@@ -974,8 +974,11 @@ exports.updateVendorPlan = async (req, res) => {
         }
 
         if (!planId) {
-            // Revert to free plan
-            vendor.activePlan = null;
+            // Revert to ₹0 Free Plan
+            const { getDefaultFreePlan } = require('../utils/planUtils');
+            const freePlan = await getDefaultFreePlan('vendor');
+            vendor.activePlan = freePlan ? freePlan._id : null;
+            vendor.planStartDate = freePlan ? new Date() : null;
             vendor.planEndDate = null;
         } else {
             const Plan = require('../models/Plan');
@@ -984,15 +987,20 @@ exports.updateVendorPlan = async (req, res) => {
                 return res.status(404).json({ message: 'Plan not found' });
             }
 
-            vendor.activePlan = plan._id;
-
-            // Set end date based on duration
-            const endDate = new Date();
+            const startDate = new Date();
+            const endDate = new Date(startDate);
             if (plan.duration === 'Yearly') {
                 endDate.setFullYear(endDate.getFullYear() + 1);
+            } else if (plan.duration === 'Half-Yearly') {
+                endDate.setMonth(endDate.getMonth() + 6);
+            } else if (plan.duration === 'Quarterly') {
+                endDate.setMonth(endDate.getMonth() + 3);
             } else {
                 endDate.setMonth(endDate.getMonth() + 1);
             }
+
+            vendor.activePlan = plan._id;
+            vendor.planStartDate = startDate;
             vendor.planEndDate = endDate;
         }
 

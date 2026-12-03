@@ -209,12 +209,13 @@ const fetchRankedVendorsForRoute = async (filterQuery = {}, limit = 12, skip = 0
         paidPlans.forEach(p => paidPlanMap.set(p._id.toString(), p.price || 0));
         const paidPlanIds = paidPlans.map(p => p._id);
 
-        // 1. Recommended: Paid plan > 5 AND verified
+        // 1. Recommended: Paid plan > 5 AND verified AND not expired
         const paidQuery = {
             role: 'vendor',
             ...filterQuery,
             isVerified: true,
-            activePlan: { $in: paidPlanIds }
+            activePlan: { $in: paidPlanIds },
+            planEndDate: { $gt: new Date() }
         };
 
         let paidVendors = await User.find(paidQuery)
@@ -330,7 +331,7 @@ const findAvailableRatesForRoute = async (fromLocation, toLocation, mode = 'sea'
         }
 
         const rates = await Pricing.find(query)
-            .populate('vendor', 'name company email phone city country profilePhoto isVerified activePlan')
+            .populate('vendor', 'name company email phone city country profilePhoto isVerified activePlan planEndDate')
             .sort({ price: 1 })
             .limit(10)
             .lean();
