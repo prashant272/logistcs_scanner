@@ -58,7 +58,6 @@ const AdminPlanInvoicesTab = () => {
   const [userSearchResults, setUserSearchResults] = useState([]);
   const [isSearchingUser, setIsSearchingUser] = useState(false);
   const [showUserDropdown, setShowUserDropdown] = useState(false);
-  const [isCustomPlan, setIsCustomPlan] = useState(false);
 
   const [formData, setFormData] = useState({
     vendorId: '',
@@ -69,10 +68,10 @@ const AdminPlanInvoicesTab = () => {
     currency: 'INR',
     gstNo: '',
     panNo: '',
-    planName: '',
     sacCode: '9956',
-    baseAmount: '',
-    gstRate: 18,
+    items: [
+      { description: '', sacCode: '9956', amount: '', gstRate: 18, isCustom: false }
+    ],
     paymentMethod: 'Bank Transfer',
     paymentReferenceNo: '',
     date: new Date().toISOString().slice(0, 10),
@@ -205,16 +204,22 @@ const AdminPlanInvoicesTab = () => {
       currency: finalCurrency,
       gstNo: user.gst || '',
       panNo: user.pan || '',
-      planName: defaultPlan ? defaultPlan.name : (formData.planName || 'Yearly Membership Plan'),
-      baseAmount: defaultPlan ? defaultPlan.price : (formData.baseAmount || ''),
-      gstRate: isForeign ? 0 : 18,
       sacCode: isForeign ? '998313' : '9956',
+      items: [
+        {
+          description: defaultPlan ? defaultPlan.name : 'Yearly Membership Plan',
+          sacCode: isForeign ? '998313' : '9956',
+          amount: defaultPlan ? defaultPlan.price : '',
+          gstRate: isForeign ? 0 : 18,
+          isCustom: false,
+        }
+      ],
       paymentMethod: 'Bank Transfer',
       paymentReferenceNo: '',
       date: new Date().toISOString().slice(0, 10),
+      dueDate: '',
     });
 
-    setIsCustomPlan(false);
     setUserQuery(user.email || resolvedCompanyName);
     setShowUserDropdown(false);
   };
@@ -223,39 +228,87 @@ const AdminPlanInvoicesTab = () => {
   const handleCountryChange = (newCountry) => {
     const isForeign = newCountry && newCountry.trim().toLowerCase() !== 'india' && newCountry.trim().toLowerCase() !== 'in';
     const finalCurrency = isForeign ? 'USD' : 'INR';
+    const defaultSac = isForeign ? '998313' : '9956';
     const applicablePlans = getFilteredPlans(newCountry);
-    const matchingPlan = applicablePlans.find(p => p.name === formData.planName) || (applicablePlans.length > 0 ? applicablePlans[0] : null);
 
     setFormData(prev => ({
       ...prev,
       country: newCountry,
       currency: finalCurrency,
-      gstRate: isForeign ? 0 : 18,
-      sacCode: isForeign ? '998313' : '9956',
-      planName: matchingPlan ? matchingPlan.name : (isCustomPlan ? prev.planName : ''),
-      baseAmount: matchingPlan ? matchingPlan.price : (isCustomPlan ? prev.baseAmount : ''),
+      sacCode: defaultSac,
+      items: prev.items.map((item, idx) => {
+        if (idx === 0 && !item.isCustom && applicablePlans.length > 0) {
+          const matchingPlan = applicablePlans.find(p => p.name === item.description) || applicablePlans[0];
+          return {
+            ...item,
+            description: matchingPlan.name,
+            amount: matchingPlan.price,
+            sacCode: defaultSac,
+            gstRate: isForeign ? 0 : 18,
+          };
+        }
+        return {
+          ...item,
+          sacCode: defaultSac,
+          gstRate: isForeign ? 0 : (Number(item.gstRate) || 18),
+        };
+      }),
     }));
   };
 
-  // When Plan is selected from dropdown
-  const handlePlanDropdownChange = (selectedName) => {
-    if (selectedName === '__custom__') {
-      setIsCustomPlan(true);
-      setFormData(prev => ({ ...prev, planName: '', baseAmount: '' }));
-      return;
-    }
+  // Item-level handlers
+  const handleItemPlanChange = (index, selectedName) => {
+    setFormData(prev => {
+      const nextItems = [...prev.items];
+      const current = nextItems[index];
+      if (selectedName === '__custom__') {
+        nextItems[index] = { ...current, isCustom: true, description: '', amount: '' };
+      } else {
+        const foundPlan = plansList.find(p => p.name === selectedName);
+        nextItems[index] = {
+          ...current,
+          isCustom: false,
+          description: foundPlan ? foundPlan.name : selectedName,
+          amount: foundPlan ? foundPlan.price : current.amount,
+        };
+      }
+      return { ...prev, items: nextItems };
+    });
+  };
 
-    setIsCustomPlan(false);
-    const foundPlan = plansList.find(p => p.name === selectedName);
-    if (foundPlan) {
-      setFormData(prev => ({
+  const handleItemFieldChange = (index, field, value) => {
+    setFormData(prev => {
+      const nextItems = [...prev.items];
+      nextItems[index] = { ...nextItems[index], [field]: value };
+      return { ...prev, items: nextItems };
+    });
+  };
+
+  const handleAddItem = () => {
+    const isForeign = (formData.country && formData.country.trim().toLowerCase() !== 'india' && formData.country.trim().toLowerCase() !== 'in') || formData.currency === 'USD';
+    setFormData(prev => ({
+      ...prev,
+      items: [
+        ...prev.items,
+        {
+          description: '',
+          sacCode: isForeign ? '998313' : '9956',
+          amount: '',
+          gstRate: isForeign ? 0 : 18,
+          isCustom: true,
+        }
+      ]
+    }));
+  };
+
+  const handleRemoveItem = (index) => {
+    setFormData(prev => {
+      if (prev.items.length <= 1) return prev;
+      return {
         ...prev,
-        planName: foundPlan.name,
-        baseAmount: foundPlan.price,
-      }));
-    } else {
-      setFormData(prev => ({ ...prev, planName: selectedName }));
-    }
+        items: prev.items.filter((_, idx) => idx !== index)
+      };
+    });
   };
 
   const openCreateModal = () => {
@@ -272,10 +325,16 @@ const AdminPlanInvoicesTab = () => {
       currency: 'INR',
       gstNo: '',
       panNo: '',
-      planName: firstPlan ? firstPlan.name : 'Yearly Membership Plan',
       sacCode: '9956',
-      baseAmount: firstPlan ? firstPlan.price : '',
-      gstRate: 18,
+      items: [
+        {
+          description: firstPlan ? firstPlan.name : 'Yearly Membership Plan',
+          sacCode: '9956',
+          amount: firstPlan ? firstPlan.price : '',
+          gstRate: 18,
+          isCustom: false,
+        }
+      ],
       paymentMethod: 'Bank Transfer',
       paymentReferenceNo: '',
       date: new Date().toISOString().slice(0, 10),
@@ -283,7 +342,6 @@ const AdminPlanInvoicesTab = () => {
     });
     setUserQuery('');
     setUserSearchResults([]);
-    setIsCustomPlan(false);
     setIsModalOpen(true);
   };
 
@@ -291,39 +349,60 @@ const AdminPlanInvoicesTab = () => {
     const invCountry = inv.country || 'India';
     const isForeign = (invCountry && invCountry.trim().toLowerCase() !== 'india' && invCountry.trim().toLowerCase() !== 'in') || inv.currency === 'USD';
     const applicablePlans = getFilteredPlans(invCountry);
-    const matchesPlanList = applicablePlans.some(p => p.name === inv.planName);
+    const defaultSac = inv.sacCode || (isForeign ? '998313' : '9956');
+
+    const loadedItems = Array.isArray(inv.items) && inv.items.length > 0
+      ? inv.items.map(it => ({
+          description: it.description || '',
+          sacCode: it.sacCode || defaultSac,
+          amount: it.amount !== undefined ? it.amount : '',
+          gstRate: isForeign ? 0 : (it.gstRate !== undefined && it.gstRate !== null ? Number(it.gstRate) : 18),
+          isCustom: !applicablePlans.some(p => p.name === it.description),
+        }))
+      : [
+          {
+            description: inv.planName || '',
+            sacCode: defaultSac,
+            amount: inv.baseAmount !== undefined ? inv.baseAmount : '',
+            gstRate: isForeign ? 0 : (inv.gstRate !== undefined && inv.gstRate !== null ? Number(inv.gstRate) : 18),
+            isCustom: !applicablePlans.some(p => p.name === inv.planName),
+          }
+        ];
 
     setEditingInvoice(inv);
     setFormData({
       vendorId: inv.vendor?._id || inv.vendor || '',
-      vendorEmail: inv.vendor?.email || '',
+      vendorEmail: inv.vendor?.email || inv.vendorEmail || '',
       companyName: inv.companyName || '',
       address: inv.address || '',
       country: invCountry,
       currency: inv.currency || (isForeign ? 'USD' : 'INR'),
       gstNo: inv.gstNo || '',
       panNo: inv.panNo || '',
-      planName: inv.planName || '',
-      sacCode: inv.sacCode || (isForeign ? '998313' : '9956'),
-      baseAmount: inv.baseAmount !== undefined ? inv.baseAmount : '',
-      gstRate: inv.gstRate !== undefined && inv.gstRate !== null ? Number(inv.gstRate) : (isForeign ? 0 : 18),
+      sacCode: defaultSac,
+      items: loadedItems,
       paymentMethod: inv.paymentMethod || 'Bank Transfer',
       paymentReferenceNo: inv.paymentReferenceNo || '',
       date: inv.date ? new Date(inv.date).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
       dueDate: inv.dueDate ? new Date(inv.dueDate).toISOString().slice(0, 10) : '',
     });
-    setIsCustomPlan(!matchesPlanList);
     setUserQuery('');
     setUserSearchResults([]);
     setIsModalOpen(true);
   };
 
-  // Live Summary Calculation
+  // Live Summary Calculation across all items
   const isForeignCountry = (formData.country && formData.country.trim().toLowerCase() !== 'india' && formData.country.trim().toLowerCase() !== 'in') || formData.currency === 'USD';
-  const numBase = Number(formData.baseAmount) || 0;
-  const numGstRate = isForeignCountry ? 0 : (formData.gstRate !== '' && formData.gstRate !== null && formData.gstRate !== undefined ? Number(formData.gstRate) : 0);
-  const calculatedTax = Math.round((numBase * numGstRate) / 100);
+  const numBase = formData.items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+  const calculatedTax = isForeignCountry
+    ? 0
+    : formData.items.reduce((sum, item) => {
+        const amt = Number(item.amount) || 0;
+        const rate = item.gstRate !== '' && item.gstRate !== null && item.gstRate !== undefined ? Number(item.gstRate) : 0;
+        return sum + Math.round((amt * rate) / 100);
+      }, 0);
   const calculatedTotal = numBase + calculatedTax;
+  const anyTaxApplied = !isForeignCountry && formData.items.some(item => Number(item.gstRate) > 0);
 
   const currentAvailablePlans = getFilteredPlans(formData.country);
 
@@ -333,10 +412,28 @@ const AdminPlanInvoicesTab = () => {
       alert('Please enter Company Name');
       return;
     }
-    if (formData.baseAmount === '' || Number(formData.baseAmount) < 0) {
-      alert('Please enter a valid Base Amount');
+
+    const validItems = formData.items.map(item => ({
+      description: (item.description || '').trim(),
+      sacCode: item.sacCode || formData.sacCode,
+      amount: Number(item.amount) || 0,
+      gstRate: isForeignCountry ? 0 : (item.gstRate !== '' && item.gstRate !== null && item.gstRate !== undefined ? Number(item.gstRate) : 0),
+    }));
+
+    if (validItems.length === 0 || validItems.some(it => !it.description || it.amount < 0)) {
+      alert('Please fill in Plan / Service Name and valid Amount for all items');
       return;
     }
+
+    const payload = {
+      ...formData,
+      items: validItems,
+      baseAmount: numBase,
+      gstRate: anyTaxApplied ? Math.max(...validItems.map(i => i.gstRate)) : 0,
+      planName: validItems.length === 1
+        ? validItems[0].description
+        : `${validItems[0].description} (+${validItems.length - 1} more)`,
+    };
 
     try {
       setCreating(true);
@@ -345,11 +442,7 @@ const AdminPlanInvoicesTab = () => {
       if (editingInvoice) {
         const res = await axios.put(
           `${import.meta.env.VITE_API_BASE_URL}/invoices/admin/${editingInvoice._id}`,
-          {
-            ...formData,
-            baseAmount: numBase,
-            gstRate: numGstRate,
-          },
+          payload,
           { headers }
         );
         if (res.data?.invoice) {
@@ -360,11 +453,7 @@ const AdminPlanInvoicesTab = () => {
       } else {
         const res = await axios.post(
           `${import.meta.env.VITE_API_BASE_URL}/invoices/admin/create`,
-          {
-            ...formData,
-            baseAmount: numBase,
-            gstRate: numGstRate,
-          },
+          payload,
           { headers }
         );
 
@@ -507,7 +596,7 @@ const AdminPlanInvoicesTab = () => {
                     <td className="py-4 px-4">
                       <div className="flex flex-col">
                         <span className="text-xs font-bold text-slate-800">{inv.companyName}</span>
-                        <span className="text-[10px] font-semibold text-slate-400">{inv.vendor?.email || inv.address || '-'}</span>
+                        <span className="text-[10px] font-semibold text-slate-400">{inv.vendor?.email || inv.vendorEmail || inv.address || '-'}</span>
                       </div>
                     </td>
                     <td className="py-4 px-4">
@@ -717,16 +806,15 @@ const AdminPlanInvoicesTab = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    User / Vendor Email {!editingInvoice && <span className="text-rose-500">*</span>}
+                    User / Client Email (Optional)
                   </label>
                   <input
                     type="email"
-                    required={!editingInvoice}
-                    readOnly={Boolean(editingInvoice)}
-                    placeholder="user@example.com"
+                    readOnly={Boolean(editingInvoice && editingInvoice.vendor)}
+                    placeholder="client@example.com (optional if not on portal)"
                     value={formData.vendorEmail}
                     onChange={(e) => setFormData({ ...formData, vendorEmail: e.target.value })}
-                    className={`w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0066FF] ${editingInvoice ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50 focus:bg-white'}`}
+                    className={`w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0066FF] ${editingInvoice && editingInvoice.vendor ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50 focus:bg-white'}`}
                   />
                 </div>
 
@@ -834,104 +922,133 @@ const AdminPlanInvoicesTab = () => {
                 </div>
               </div>
 
-              {/* Plan & Pricing Section */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
-                    <span>Plan / Service <span className="text-rose-500">*</span></span>
+              {/* Multi-Item Plan & Services Section */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700">
+                      Plans / Custom Services <span className="text-rose-500">*</span>
+                    </label>
                     <span className="text-[10px] text-blue-600 font-bold">
-                      {isForeignCountry ? 'Showing International/USD Plans' : 'Showing India/INR Plans'}
+                      {isForeignCountry ? 'Showing International/USD Plans (0% Tax)' : 'Showing India/INR Plans — Add as many items as needed'}
                     </span>
-                  </label>
-                  
-                  <select
-                    value={isCustomPlan ? '__custom__' : (formData.planName || '')}
-                    onChange={(e) => handlePlanDropdownChange(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0066FF]"
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddItem}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-[#0066FF] text-[#0066FF] hover:text-white border border-blue-200 rounded-xl text-[11px] font-black transition-all cursor-pointer"
                   >
-                    {currentAvailablePlans.length > 0 ? (
-                      currentAvailablePlans.map(p => (
-                        <option key={p._id} value={p.name}>
-                          {p.name} — {p.currency || (isForeignCountry ? 'USD' : 'INR')} {p.price} ({p.duration || 'Plan'})
-                        </option>
-                      ))
-                    ) : (
-                      <option value="Yearly Membership Plan">Yearly Membership Plan</option>
-                    )}
-                    <option value="__custom__">+ Enter Custom Plan Name...</option>
-                  </select>
-
-                  {/* If custom plan selected, show text input */}
-                  {isCustomPlan && (
-                    <input
-                      type="text"
-                      required
-                      placeholder="Enter custom plan or service name"
-                      value={formData.planName}
-                      onChange={(e) => setFormData({ ...formData, planName: e.target.value })}
-                      className="mt-2 w-full px-3.5 py-2 bg-white border border-blue-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                    />
-                  )}
+                    <Plus size={13} />
+                    <span>Add More Item</span>
+                  </button>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Base Amount ({formData.currency === 'USD' ? '$' : '₹'}) <span className="text-rose-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                      {formData.currency === 'USD' ? '$' : '₹'}
-                    </span>
-                    <input
-                      type="number"
-                      step="any"
-                      required
-                      placeholder="e.g. 1000"
-                      value={formData.baseAmount}
-                      onChange={(e) => setFormData({ ...formData, baseAmount: e.target.value })}
-                      className="w-full pl-8 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0066FF]"
-                    />
-                  </div>
+                <div className="space-y-3">
+                  {formData.items.map((item, idx) => (
+                    <div key={idx} className="bg-slate-50/80 border border-slate-200/80 rounded-2xl p-3.5 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                          Item #{idx + 1}
+                        </span>
+                        {formData.items.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveItem(idx)}
+                            className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-600 hover:text-rose-700 cursor-pointer"
+                          >
+                            <Trash2 size={12} />
+                            <span>Remove</span>
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                            Plan / Service <span className="text-rose-500">*</span>
+                          </label>
+                          <select
+                            value={item.isCustom ? '__custom__' : (item.description || '')}
+                            onChange={(e) => handleItemPlanChange(idx, e.target.value)}
+                            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0066FF]"
+                          >
+                            {currentAvailablePlans.length > 0 ? (
+                              currentAvailablePlans.map(p => (
+                                <option key={p._id} value={p.name}>
+                                  {p.name} — {p.currency || (isForeignCountry ? 'USD' : 'INR')} {p.price} ({p.duration || 'Plan'})
+                                </option>
+                              ))
+                            ) : (
+                              <option value="Yearly Membership Plan">Yearly Membership Plan</option>
+                            )}
+                            <option value="__custom__">+ Enter Custom Plan Name...</option>
+                          </select>
+
+                          {item.isCustom && (
+                            <input
+                              type="text"
+                              required
+                              placeholder="Enter custom plan or service name"
+                              value={item.description}
+                              onChange={(e) => handleItemFieldChange(idx, 'description', e.target.value)}
+                              className="mt-2 w-full px-3 py-2 bg-white border border-blue-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                            />
+                          )}
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                            Amount ({formData.currency === 'USD' ? '$' : '₹'}) <span className="text-rose-500">*</span>
+                          </label>
+                          <div className="relative">
+                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                              {formData.currency === 'USD' ? '$' : '₹'}
+                            </span>
+                            <input
+                              type="number"
+                              step="any"
+                              min="0"
+                              required
+                              placeholder="e.g. 1000"
+                              value={item.amount}
+                              onChange={(e) => handleItemFieldChange(idx, 'amount', e.target.value)}
+                              className="w-full pl-7 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0066FF]"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {!isForeignCountry && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/70">
+                          <label className="flex items-center gap-2 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={Number(item.gstRate) > 0}
+                              onChange={(e) => handleItemFieldChange(idx, 'gstRate', e.target.checked ? 18 : 0)}
+                              className="w-3.5 h-3.5 rounded accent-[#0066FF] cursor-pointer"
+                            />
+                            <span className="text-[11px] font-bold text-slate-700">
+                              Apply GST on this item
+                            </span>
+                          </label>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[10px] font-bold text-slate-500">GST %:</span>
+                            <input
+                              type="number"
+                              min="0"
+                              max="100"
+                              step="any"
+                              value={item.gstRate}
+                              onChange={(e) => handleItemFieldChange(idx, 'gstRate', e.target.value)}
+                              className="w-16 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800 text-center focus:outline-none focus:border-[#0066FF]"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </div>
-
-              {/* Tax / GST Controls */}
-              {!isForeignCountry && (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-blue-50/50 border border-blue-100 rounded-2xl p-3.5">
-                  <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={Number(formData.gstRate) > 0}
-                      onChange={(e) =>
-                        setFormData(prev => ({
-                          ...prev,
-                          gstRate: e.target.checked ? 18 : 0
-                        }))
-                      }
-                      className="w-4 h-4 rounded accent-[#0066FF] cursor-pointer"
-                    />
-                    <div>
-                      <span className="text-xs font-bold text-slate-800 block">Apply GST / Tax on this Invoice</span>
-                      <span className="text-[10px] text-slate-500 font-medium">
-                        Uncheck to remove tax (0% GST) from this invoice
-                      </span>
-                    </div>
-                  </label>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <label className="text-[11px] font-bold text-slate-600">GST Rate (%):</label>
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="any"
-                      value={formData.gstRate}
-                      onChange={(e) => setFormData({ ...formData, gstRate: e.target.value })}
-                      className="w-20 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800 text-center focus:outline-none focus:border-[#0066FF]"
-                    />
-                  </div>
-                </div>
-              )}
 
               {/* Payment Info & Date */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -986,27 +1103,27 @@ const AdminPlanInvoicesTab = () => {
                   <span className={`px-2 py-0.5 rounded text-[10px] font-black ${
                     isForeignCountry
                       ? 'bg-amber-100 text-amber-800'
-                      : numGstRate === 0
+                      : !anyTaxApplied
                         ? 'bg-slate-200 text-slate-700'
                         : 'bg-blue-100 text-blue-800'
                   }`}>
                     {isForeignCountry
                       ? 'International Export (0% Tax)'
-                      : numGstRate === 0
+                      : !anyTaxApplied
                         ? 'No Tax (0% GST)'
-                        : `Domestic Tax Invoice (${numGstRate}% GST)`}
+                        : 'Domestic Tax Invoice'}
                   </span>
                 </div>
                 <div className="space-y-1.5 text-xs">
                   <div className="flex justify-between text-slate-600">
-                    <span>Base Amount:</span>
+                    <span>Sub Total ({formData.items.length} item{formData.items.length > 1 ? 's' : ''}):</span>
                     <span className="font-bold text-slate-800">
                       {formData.currency === 'USD' ? `$ ${numBase.toFixed(2)}` : `₹ ${numBase.toFixed(2)}`}
                     </span>
                   </div>
                   <div className="flex justify-between text-slate-600">
                     <span>
-                      {isForeignCountry ? 'Export Tax (Zero-Rated):' : `GST (${numGstRate}%):`}
+                      {isForeignCountry ? 'Export Tax (Zero-Rated):' : 'Total GST:'}
                     </span>
                     <span className="font-bold text-slate-800">
                       {isForeignCountry ? '$ 0.00' : `₹ ${calculatedTax.toFixed(2)}`}

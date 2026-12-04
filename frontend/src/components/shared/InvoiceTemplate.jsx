@@ -535,7 +535,7 @@ const InvoiceTemplate = ({ invoice, forwardRef }) => {
                     </tr>
                     <tr style={{ borderBottom: '1px solid #000000' }}>
                       <td style={{ padding: '5px 8px', color: '#000000', fontWeight: '600' }}>
-                        IGST ({invoice.gstRate ?? 18}%{isMultiItem ? ' on Doc Fee' : ''})
+                        IGST ({invoice.gstRate ?? 18}%{isMultiItem && isInvoiceFinancing ? ' on Doc Fee' : ''})
                       </td>
                       <td style={{ padding: '5px 8px', textAlign: 'right', fontWeight: '600', color: '#000000' }}>
                         {igstAmount > 0 ? money(igstAmount) : '-'}
@@ -543,7 +543,7 @@ const InvoiceTemplate = ({ invoice, forwardRef }) => {
                     </tr>
                     <tr style={{ borderBottom: '1px solid #000000' }}>
                       <td style={{ padding: '5px 8px', color: '#000000', fontWeight: '600' }}>
-                        SGST ({(invoice.gstRate ?? 18) / 2}%{isMultiItem ? ' on Doc Fee' : ''})
+                        SGST ({(invoice.gstRate ?? 18) / 2}%{isMultiItem && isInvoiceFinancing ? ' on Doc Fee' : ''})
                       </td>
                       <td style={{ padding: '5px 8px', textAlign: 'right', fontWeight: '600', color: '#000000' }}>
                         {sgstAmount > 0 ? money(sgstAmount) : '-'}
@@ -551,7 +551,7 @@ const InvoiceTemplate = ({ invoice, forwardRef }) => {
                     </tr>
                     <tr style={{ borderBottom: '1px solid #000000' }}>
                       <td style={{ padding: '5px 8px', color: '#000000', fontWeight: '600' }}>
-                        CGST ({(invoice.gstRate ?? 18) / 2}%{isMultiItem ? ' on Doc Fee' : ''})
+                        CGST ({(invoice.gstRate ?? 18) / 2}%{isMultiItem && isInvoiceFinancing ? ' on Doc Fee' : ''})
                       </td>
                       <td style={{ padding: '5px 8px', textAlign: 'right', fontWeight: '600', color: '#000000' }}>
                         {cgstAmount > 0 ? money(cgstAmount) : '-'}

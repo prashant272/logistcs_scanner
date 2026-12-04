@@ -58,22 +58,54 @@ exports.lookupUser = async (req, res) => {
     }
 };
 
-// Shared helper to compute currency, GST split, and total amount
-const computeInvoiceAmounts = ({ baseAmount, country = 'India', currency = 'INR', gstRate, address = '', sacCode }) => {
+// Shared helper to compute currency, GST split, and total amount (supports single or multi-item)
+const computeInvoiceAmounts = ({ baseAmount, items, country = 'India', currency = 'INR', gstRate, address = '', sacCode }) => {
     const isOutsideIndia = (country && country.trim().toLowerCase() !== 'india' && country.trim().toLowerCase() !== 'in') || (currency && currency.toUpperCase() === 'USD');
 
-    const parsedBaseAmount = Number(baseAmount) || 0;
     const finalCurrency = isOutsideIndia ? 'USD' : (currency || 'INR');
-    const finalGstRate = isOutsideIndia ? 0 : (gstRate !== undefined && gstRate !== null && gstRate !== '' ? Number(gstRate) : 18);
     const finalSacCode = sacCode || (isOutsideIndia ? '998313' : '9956');
+    const fallbackGstRate = isOutsideIndia ? 0 : (gstRate !== undefined && gstRate !== null && gstRate !== '' ? Number(gstRate) : 18);
 
+    let sanitizedItems = [];
+    let parsedBaseAmount = 0;
     let gstAmount = 0;
+
+    if (Array.isArray(items) && items.length > 0) {
+        sanitizedItems = items
+            .filter(item => item && (item.description || '').trim() !== '')
+            .map(item => {
+                const itemAmount = Number(item.amount) || 0;
+                const itemGstRate = isOutsideIndia
+                    ? 0
+                    : (item.gstRate !== undefined && item.gstRate !== null && item.gstRate !== '' ? Number(item.gstRate) : fallbackGstRate);
+                parsedBaseAmount += itemAmount;
+                gstAmount += Math.round((itemAmount * itemGstRate) / 100);
+                return {
+                    description: (item.description || '').trim(),
+                    subtitle: item.subtitle || '',
+                    sacCode: item.sacCode || finalSacCode,
+                    gstRate: itemGstRate,
+                    amount: itemAmount
+                };
+            });
+    }
+
+    if (sanitizedItems.length === 0) {
+        parsedBaseAmount = Number(baseAmount) || 0;
+        if (!isOutsideIndia && fallbackGstRate > 0) {
+            gstAmount = Math.round((parsedBaseAmount * fallbackGstRate) / 100);
+        }
+    }
+
+    const effectiveGstRate = sanitizedItems.length > 0
+        ? (sanitizedItems.some(i => i.gstRate > 0) ? Math.max(...sanitizedItems.map(i => Number(i.gstRate) || 0)) : 0)
+        : fallbackGstRate;
+
     let igstAmount = 0;
     let cgstAmount = 0;
     let sgstAmount = 0;
 
-    if (!isOutsideIndia && finalGstRate > 0) {
-        gstAmount = Math.round((parsedBaseAmount * finalGstRate) / 100);
+    if (!isOutsideIndia && gstAmount > 0) {
         const addr = (address || '').toLowerCase();
         if (addr.includes('delhi')) {
             cgstAmount = gstAmount / 2;
@@ -89,8 +121,9 @@ const computeInvoiceAmounts = ({ baseAmount, country = 'India', currency = 'INR'
         isOutsideIndia,
         parsedBaseAmount,
         finalCurrency,
-        finalGstRate,
+        finalGstRate: effectiveGstRate,
         finalSacCode,
+        sanitizedItems,
         igstAmount,
         cgstAmount,
         sgstAmount,
@@ -113,17 +146,19 @@ exports.createManualInvoice = async (req, res) => {
             planName,
             sacCode,
             baseAmount,
+            items,
             gstRate,
             paymentMethod = 'Bank Transfer',
             paymentReferenceNo = '',
             date
         } = req.body;
 
-        if (!companyName || baseAmount === undefined || baseAmount === null) {
-            return res.status(400).json({ message: 'Company Name and Base Amount are required' });
+        const hasItems = Array.isArray(items) && items.length > 0;
+        if (!companyName || (!hasItems && (baseAmount === undefined || baseAmount === null))) {
+            return res.status(400).json({ message: 'Company Name and at least one item or Base Amount are required' });
         }
 
-        // Find or fallback vendor User
+        // Find registered user if available; allow null for external/unregistered clients
         let vendorUser = null;
         if (vendorId) {
             vendorUser = await User.findById(vendorId);
@@ -131,10 +166,9 @@ exports.createManualInvoice = async (req, res) => {
         if (!vendorUser && vendorEmail) {
             vendorUser = await User.findOne({ email: vendorEmail.trim().toLowerCase() });
         }
-        if (!vendorUser) {
-            // Fallback to admin user or first vendor
-            vendorUser = await User.findById(req.user.id);
-        }
+
+        const resolvedVendorId = vendorUser ? vendorUser._id : null;
+        const resolvedVendorEmail = (vendorEmail || vendorUser?.email || '').trim();
 
         const {
             isOutsideIndia,
@@ -142,11 +176,18 @@ exports.createManualInvoice = async (req, res) => {
             finalCurrency,
             finalGstRate,
             finalSacCode,
+            sanitizedItems,
             igstAmount,
             cgstAmount,
             sgstAmount,
             totalAmount
-        } = computeInvoiceAmounts({ baseAmount, country, currency, gstRate, address, sacCode });
+        } = computeInvoiceAmounts({ baseAmount, items, country, currency, gstRate, address, sacCode });
+
+        const resolvedPlanName = sanitizedItems.length > 0
+            ? (sanitizedItems.length === 1
+                ? sanitizedItems[0].description
+                : `${sanitizedItems[0].description} (+${sanitizedItems.length - 1} more)`)
+            : (planName || 'Subscription Plan');
 
         // Generate sequential invoice number: LS + MM + YY + Seq (>= 28)
         const invoiceDate = date ? new Date(date) : new Date();
@@ -172,7 +213,8 @@ exports.createManualInvoice = async (req, res) => {
         const invoiceNo = `${prefix}${String(nextSeq).padStart(2, '0')}`;
 
         const newInvoice = await PlanInvoice.create({
-            vendor: vendorUser._id,
+            vendor: resolvedVendorId,
+            vendorEmail: resolvedVendorEmail,
             invoiceNo,
             date: invoiceDate,
             companyName: companyName.trim(),
@@ -181,10 +223,11 @@ exports.createManualInvoice = async (req, res) => {
             currency: finalCurrency,
             gstNo: gstNo || '',
             panNo: panNo || '',
-            planName: planName || 'Subscription Plan',
+            planName: resolvedPlanName,
             sacCode: finalSacCode,
             gstRate: finalGstRate,
             baseAmount: parsedBaseAmount,
+            items: sanitizedItems,
             igstAmount,
             cgstAmount,
             sgstAmount,
@@ -213,7 +256,7 @@ exports.getInvoiceById = async (req, res) => {
             return res.status(404).json({ message: 'Invoice not found' });
         }
         // Ensure vendor can only see their own invoice, but admin can see all
-        if (req.user.role !== 'admin' && invoice.vendor._id.toString() !== req.user.id) {
+        if (req.user.role !== 'admin' && invoice.vendor?._id?.toString() !== req.user.id) {
             return res.status(403).json({ message: 'Not authorized' });
         }
         res.json(invoice);
@@ -231,6 +274,7 @@ exports.updateInvoice = async (req, res) => {
         }
 
         const {
+            vendorEmail,
             companyName,
             address,
             country,
@@ -240,6 +284,7 @@ exports.updateInvoice = async (req, res) => {
             planName,
             sacCode,
             baseAmount,
+            items,
             gstRate,
             paymentMethod,
             paymentReferenceNo,
@@ -260,12 +305,14 @@ exports.updateInvoice = async (req, res) => {
             finalCurrency,
             finalGstRate,
             finalSacCode,
+            sanitizedItems,
             igstAmount,
             cgstAmount,
             sgstAmount,
             totalAmount
         } = computeInvoiceAmounts({
             baseAmount: nextBaseAmount,
+            items,
             country: nextCountry,
             currency: nextCurrency,
             gstRate: nextGstRate,
@@ -274,12 +321,32 @@ exports.updateInvoice = async (req, res) => {
         });
 
         if (companyName !== undefined) invoice.companyName = companyName.trim();
+        if (vendorEmail !== undefined) invoice.vendorEmail = vendorEmail.trim();
         invoice.address = nextAddress || '';
         invoice.country = nextCountry || (isOutsideIndia ? 'United States' : 'India');
         invoice.currency = finalCurrency;
         if (gstNo !== undefined) invoice.gstNo = gstNo;
         if (panNo !== undefined) invoice.panNo = panNo;
-        if (planName !== undefined) invoice.planName = planName;
+
+        if (sanitizedItems.length > 0) {
+            invoice.items = sanitizedItems;
+            invoice.planName = sanitizedItems.length === 1
+                ? sanitizedItems[0].description
+                : `${sanitizedItems[0].description} (+${sanitizedItems.length - 1} more)`;
+        } else {
+            if (planName !== undefined) invoice.planName = planName;
+            if (Array.isArray(invoice.items) && invoice.items.length === 1) {
+                invoice.items[0].amount = parsedBaseAmount;
+                invoice.items[0].gstRate = finalGstRate;
+                invoice.items[0].sacCode = finalSacCode;
+                if (planName) invoice.items[0].description = planName;
+            } else if (Array.isArray(invoice.items) && invoice.items.length > 1 && finalGstRate === 0) {
+                invoice.items.forEach(item => {
+                    item.gstRate = 0;
+                });
+            }
+        }
+
         invoice.sacCode = finalSacCode;
         invoice.gstRate = finalGstRate;
         invoice.baseAmount = parsedBaseAmount;
@@ -291,17 +358,6 @@ exports.updateInvoice = async (req, res) => {
         if (paymentReferenceNo !== undefined) invoice.paymentReferenceNo = paymentReferenceNo;
         if (date) invoice.date = new Date(date);
         if (dueDate) invoice.dueDate = new Date(dueDate);
-
-        if (Array.isArray(invoice.items) && invoice.items.length === 1) {
-            invoice.items[0].amount = parsedBaseAmount;
-            invoice.items[0].gstRate = finalGstRate;
-            invoice.items[0].sacCode = finalSacCode;
-            if (planName) invoice.items[0].description = planName;
-        } else if (Array.isArray(invoice.items) && invoice.items.length > 1 && finalGstRate === 0) {
-            invoice.items.forEach(item => {
-                item.gstRate = 0;
-            });
-        }
 
         await invoice.save();
 
