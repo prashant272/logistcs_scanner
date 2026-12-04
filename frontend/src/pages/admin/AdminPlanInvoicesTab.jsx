@@ -18,7 +18,8 @@ import {
   MapPin, 
   Sparkles,
   ChevronDown,
-  Trash2
+  Trash2,
+  Pencil
 } from 'lucide-react';
 import html2pdf from 'html2pdf.js';
 import InvoiceTemplate from '../../components/shared/InvoiceTemplate';
@@ -46,8 +47,9 @@ const AdminPlanInvoicesTab = () => {
   const [deletingId, setDeletingId] = useState(null);
   const [selectedInvoice, setSelectedInvoice] = useState(null);
 
-  // Create Invoice Modal State
+  // Create / Edit Invoice Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingInvoice, setEditingInvoice] = useState(null);
   const [creating, setCreating] = useState(false);
   const [plansList, setPlansList] = useState([]);
   
@@ -74,6 +76,7 @@ const AdminPlanInvoicesTab = () => {
     paymentMethod: 'Bank Transfer',
     paymentReferenceNo: '',
     date: new Date().toISOString().slice(0, 10),
+    dueDate: '',
   });
 
   const invoiceRef = useRef();
@@ -259,6 +262,7 @@ const AdminPlanInvoicesTab = () => {
     const defaultPlans = getFilteredPlans('India');
     const firstPlan = defaultPlans.length > 0 ? defaultPlans[0] : null;
 
+    setEditingInvoice(null);
     setFormData({
       vendorId: '',
       vendorEmail: '',
@@ -275,6 +279,7 @@ const AdminPlanInvoicesTab = () => {
       paymentMethod: 'Bank Transfer',
       paymentReferenceNo: '',
       date: new Date().toISOString().slice(0, 10),
+      dueDate: '',
     });
     setUserQuery('');
     setUserSearchResults([]);
@@ -282,48 +287,96 @@ const AdminPlanInvoicesTab = () => {
     setIsModalOpen(true);
   };
 
+  const openEditModal = (inv) => {
+    const invCountry = inv.country || 'India';
+    const isForeign = (invCountry && invCountry.trim().toLowerCase() !== 'india' && invCountry.trim().toLowerCase() !== 'in') || inv.currency === 'USD';
+    const applicablePlans = getFilteredPlans(invCountry);
+    const matchesPlanList = applicablePlans.some(p => p.name === inv.planName);
+
+    setEditingInvoice(inv);
+    setFormData({
+      vendorId: inv.vendor?._id || inv.vendor || '',
+      vendorEmail: inv.vendor?.email || '',
+      companyName: inv.companyName || '',
+      address: inv.address || '',
+      country: invCountry,
+      currency: inv.currency || (isForeign ? 'USD' : 'INR'),
+      gstNo: inv.gstNo || '',
+      panNo: inv.panNo || '',
+      planName: inv.planName || '',
+      sacCode: inv.sacCode || (isForeign ? '998313' : '9956'),
+      baseAmount: inv.baseAmount !== undefined ? inv.baseAmount : '',
+      gstRate: inv.gstRate !== undefined && inv.gstRate !== null ? Number(inv.gstRate) : (isForeign ? 0 : 18),
+      paymentMethod: inv.paymentMethod || 'Bank Transfer',
+      paymentReferenceNo: inv.paymentReferenceNo || '',
+      date: inv.date ? new Date(inv.date).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
+      dueDate: inv.dueDate ? new Date(inv.dueDate).toISOString().slice(0, 10) : '',
+    });
+    setIsCustomPlan(!matchesPlanList);
+    setUserQuery('');
+    setUserSearchResults([]);
+    setIsModalOpen(true);
+  };
+
   // Live Summary Calculation
   const isForeignCountry = (formData.country && formData.country.trim().toLowerCase() !== 'india' && formData.country.trim().toLowerCase() !== 'in') || formData.currency === 'USD';
   const numBase = Number(formData.baseAmount) || 0;
-  const numGstRate = isForeignCountry ? 0 : (Number(formData.gstRate) || 0);
+  const numGstRate = isForeignCountry ? 0 : (formData.gstRate !== '' && formData.gstRate !== null && formData.gstRate !== undefined ? Number(formData.gstRate) : 0);
   const calculatedTax = Math.round((numBase * numGstRate) / 100);
   const calculatedTotal = numBase + calculatedTax;
 
   const currentAvailablePlans = getFilteredPlans(formData.country);
 
-  const handleCreateInvoice = async (e) => {
+  const handleSaveInvoice = async (e) => {
     e.preventDefault();
     if (!formData.companyName.trim()) {
       alert('Please enter Company Name');
       return;
     }
-    if (!formData.baseAmount || Number(formData.baseAmount) <= 0) {
+    if (formData.baseAmount === '' || Number(formData.baseAmount) < 0) {
       alert('Please enter a valid Base Amount');
       return;
     }
 
     try {
       setCreating(true);
-      const res = await axios.post(
-        `${import.meta.env.VITE_API_BASE_URL}/invoices/admin/create`,
-        {
-          ...formData,
-          baseAmount: numBase,
-          gstRate: numGstRate,
-        },
-        {
-          headers: { Authorization: `Bearer ${sessionStorage.getItem('adminToken')}` }
-        }
-      );
+      const headers = { Authorization: `Bearer ${sessionStorage.getItem('adminToken')}` };
 
-      if (res.data?.invoice) {
-        setIsModalOpen(false);
-        setUserQuery('');
-        fetchInvoices();
+      if (editingInvoice) {
+        const res = await axios.put(
+          `${import.meta.env.VITE_API_BASE_URL}/invoices/admin/${editingInvoice._id}`,
+          {
+            ...formData,
+            baseAmount: numBase,
+            gstRate: numGstRate,
+          },
+          { headers }
+        );
+        if (res.data?.invoice) {
+          setInvoices(prev => prev.map(inv => inv._id === editingInvoice._id ? res.data.invoice : inv));
+          setIsModalOpen(false);
+          setEditingInvoice(null);
+        }
+      } else {
+        const res = await axios.post(
+          `${import.meta.env.VITE_API_BASE_URL}/invoices/admin/create`,
+          {
+            ...formData,
+            baseAmount: numBase,
+            gstRate: numGstRate,
+          },
+          { headers }
+        );
+
+        if (res.data?.invoice) {
+          setIsModalOpen(false);
+          setUserQuery('');
+          fetchInvoices();
+        }
       }
     } catch (err) {
-      console.error('Error creating invoice:', err);
-      alert(err.response?.data?.message || 'Failed to create invoice');
+      console.error('Error saving invoice:', err);
+      alert(err.response?.data?.message || 'Failed to save invoice');
     } finally {
       setCreating(false);
     }
@@ -473,12 +526,26 @@ const AdminPlanInvoicesTab = () => {
                       </span>
                     </td>
                     <td className="py-4 px-4">
-                      <span className="text-sm font-black text-slate-900">
-                        {isUsd ? `$ ${inv.totalAmount?.toLocaleString()}` : `₹${inv.totalAmount?.toLocaleString()}`}
-                      </span>
+                      <div className="flex flex-col">
+                        <span className="text-sm font-black text-slate-900">
+                          {isUsd ? `$ ${inv.totalAmount?.toLocaleString()}` : `₹${inv.totalAmount?.toLocaleString()}`}
+                        </span>
+                        {!isUsd && Number(inv.gstRate) === 0 && (
+                          <span className="text-[10px] font-bold text-slate-500">No Tax (0% GST)</span>
+                        )}
+                      </div>
                     </td>
                     <td className="py-4 px-4 text-right">
                       <div className="flex items-center justify-end gap-2">
+                        <button
+                          onClick={() => openEditModal(inv)}
+                          disabled={downloadingId === inv._id || deletingId === inv._id}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-amber-50 hover:bg-amber-500 text-amber-700 hover:text-white border border-amber-200 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all shadow-sm disabled:opacity-50 cursor-pointer"
+                          title="Edit Invoice & Tax"
+                        >
+                          <Pencil size={12} />
+                          <span>Edit</span>
+                        </button>
                         <button
                           onClick={() => handleDownload(inv)}
                           disabled={downloadingId === inv._id || deletingId === inv._id}
@@ -523,14 +590,19 @@ const AdminPlanInvoicesTab = () => {
               <div>
                 <h3 className="text-base font-black text-[#0B1E43] flex items-center gap-2">
                   <FileText className="w-5 h-5 text-[#0066FF]" />
-                  Create Manual Plan Invoice
+                  {editingInvoice ? `Edit Plan Invoice (${editingInvoice.invoiceNo})` : 'Create Manual Plan Invoice'}
                 </h3>
                 <p className="text-xs text-slate-500 font-medium mt-0.5">
-                  Generate invoice for Indian (₹ + 18% GST) or International ($ 0% GST) vendors & clients
+                  {editingInvoice
+                    ? 'Update invoice details, amount, or toggle GST / tax on or off'
+                    : 'Generate invoice for Indian (₹ + 18% GST) or International ($ 0% GST) vendors & clients'}
                 </p>
               </div>
               <button
-                onClick={() => setIsModalOpen(false)}
+                onClick={() => {
+                  setIsModalOpen(false);
+                  setEditingInvoice(null);
+                }}
                 className="p-2 hover:bg-slate-100 text-slate-400 hover:text-slate-600 rounded-full transition-colors cursor-pointer"
               >
                 <X size={18} />
@@ -538,9 +610,10 @@ const AdminPlanInvoicesTab = () => {
             </div>
 
             {/* Modal Form */}
-            <form onSubmit={handleCreateInvoice} className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+            <form onSubmit={handleSaveInvoice} className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
               
-              {/* LIVE USER SEARCH & AUTO-FILL BOX */}
+              {/* LIVE USER SEARCH & AUTO-FILL BOX (Create mode only) */}
+              {!editingInvoice && (
               <div ref={searchContainerRef} className="relative">
                 <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
@@ -638,20 +711,22 @@ const AdminPlanInvoicesTab = () => {
                   </div>
                 )}
               </div>
+              )}
 
               {/* Vendor & Client Info Section */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    User / Vendor Email <span className="text-rose-500">*</span>
+                    User / Vendor Email {!editingInvoice && <span className="text-rose-500">*</span>}
                   </label>
                   <input
                     type="email"
-                    required
+                    required={!editingInvoice}
+                    readOnly={Boolean(editingInvoice)}
                     placeholder="user@example.com"
                     value={formData.vendorEmail}
                     onChange={(e) => setFormData({ ...formData, vendorEmail: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0066FF]"
+                    className={`w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0066FF] ${editingInvoice ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50 focus:bg-white'}`}
                   />
                 </div>
 
@@ -820,6 +895,44 @@ const AdminPlanInvoicesTab = () => {
                 </div>
               </div>
 
+              {/* Tax / GST Controls */}
+              {!isForeignCountry && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-blue-50/50 border border-blue-100 rounded-2xl p-3.5">
+                  <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={Number(formData.gstRate) > 0}
+                      onChange={(e) =>
+                        setFormData(prev => ({
+                          ...prev,
+                          gstRate: e.target.checked ? 18 : 0
+                        }))
+                      }
+                      className="w-4 h-4 rounded accent-[#0066FF] cursor-pointer"
+                    />
+                    <div>
+                      <span className="text-xs font-bold text-slate-800 block">Apply GST / Tax on this Invoice</span>
+                      <span className="text-[10px] text-slate-500 font-medium">
+                        Uncheck to remove tax (0% GST) from this invoice
+                      </span>
+                    </div>
+                  </label>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <label className="text-[11px] font-bold text-slate-600">GST Rate (%):</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="any"
+                      value={formData.gstRate}
+                      onChange={(e) => setFormData({ ...formData, gstRate: e.target.value })}
+                      className="w-20 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800 text-center focus:outline-none focus:border-[#0066FF]"
+                    />
+                  </div>
+                </div>
+              )}
+
               {/* Payment Info & Date */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
@@ -871,9 +984,17 @@ const AdminPlanInvoicesTab = () => {
                 <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2 flex items-center justify-between">
                   <span>Invoice Calculation Summary</span>
                   <span className={`px-2 py-0.5 rounded text-[10px] font-black ${
-                    isForeignCountry ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'
+                    isForeignCountry
+                      ? 'bg-amber-100 text-amber-800'
+                      : numGstRate === 0
+                        ? 'bg-slate-200 text-slate-700'
+                        : 'bg-blue-100 text-blue-800'
                   }`}>
-                    {isForeignCountry ? 'International Export (0% Tax)' : 'Domestic Tax Invoice (18% GST)'}
+                    {isForeignCountry
+                      ? 'International Export (0% Tax)'
+                      : numGstRate === 0
+                        ? 'No Tax (0% GST)'
+                        : `Domestic Tax Invoice (${numGstRate}% GST)`}
                   </span>
                 </div>
                 <div className="space-y-1.5 text-xs">
@@ -904,7 +1025,10 @@ const AdminPlanInvoicesTab = () => {
               <div className="flex items-center justify-end gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
+                  onClick={() => {
+                    setIsModalOpen(false);
+                    setEditingInvoice(null);
+                  }}
                   className="px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
                 >
                   Cancel
@@ -915,7 +1039,11 @@ const AdminPlanInvoicesTab = () => {
                   className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#0066FF] hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-all shadow-md shadow-blue-500/20 active:scale-95 disabled:opacity-50 cursor-pointer"
                 >
                   {creating ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
-                  <span>{creating ? 'Generating Invoice...' : 'Create & Generate Invoice'}</span>
+                  <span>
+                    {creating
+                      ? (editingInvoice ? 'Saving Changes...' : 'Generating Invoice...')
+                      : (editingInvoice ? 'Save Invoice Changes' : 'Create & Generate Invoice')}
+                  </span>
                 </button>
               </div>
             </form>

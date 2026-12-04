@@ -176,7 +176,7 @@ const InvoiceTemplate = ({ invoice, forwardRef }) => {
           description: `Documentation & Processing Charges`,
           subtitle: `Platform verification, legal & documentation processing charges`,
           sacCode: invoice.sacCode || '9956',
-          gstRate: isForeign ? 0 : (invoice.gstRate || 18),
+          gstRate: isForeign ? 0 : (invoice.gstRate ?? 18),
           amount: procFee
         }
       ];
@@ -197,7 +197,7 @@ const InvoiceTemplate = ({ invoice, forwardRef }) => {
           ? `Invoice Financing disbursement & documentation processing services for ${invoice.companyName || 'client'}`
           : 'Subscription access to Logistics Scanner Vendor Portal & Directory Services',
         sacCode: invoice.sacCode || (isForeign ? '998313' : '9956'),
-        gstRate: isForeign ? 0 : (invoice.gstRate || 18),
+        gstRate: isForeign ? 0 : (invoice.gstRate ?? 18),
         amount: totalBase
       }
     ];
@@ -535,7 +535,7 @@ const InvoiceTemplate = ({ invoice, forwardRef }) => {
                     </tr>
                     <tr style={{ borderBottom: '1px solid #000000' }}>
                       <td style={{ padding: '5px 8px', color: '#000000', fontWeight: '600' }}>
-                        IGST ({invoice.gstRate || 18}%{isMultiItem ? ' on Doc Fee' : ''})
+                        IGST ({invoice.gstRate ?? 18}%{isMultiItem ? ' on Doc Fee' : ''})
                       </td>
                       <td style={{ padding: '5px 8px', textAlign: 'right', fontWeight: '600', color: '#000000' }}>
                         {igstAmount > 0 ? money(igstAmount) : '-'}
@@ -543,7 +543,7 @@ const InvoiceTemplate = ({ invoice, forwardRef }) => {
                     </tr>
                     <tr style={{ borderBottom: '1px solid #000000' }}>
                       <td style={{ padding: '5px 8px', color: '#000000', fontWeight: '600' }}>
-                        SGST (9%{isMultiItem ? ' on Doc Fee' : ''})
+                        SGST ({(invoice.gstRate ?? 18) / 2}%{isMultiItem ? ' on Doc Fee' : ''})
                       </td>
                       <td style={{ padding: '5px 8px', textAlign: 'right', fontWeight: '600', color: '#000000' }}>
                         {sgstAmount > 0 ? money(sgstAmount) : '-'}
@@ -551,7 +551,7 @@ const InvoiceTemplate = ({ invoice, forwardRef }) => {
                     </tr>
                     <tr style={{ borderBottom: '1px solid #000000' }}>
                       <td style={{ padding: '5px 8px', color: '#000000', fontWeight: '600' }}>
-                        CGST (9%{isMultiItem ? ' on Doc Fee' : ''})
+                        CGST ({(invoice.gstRate ?? 18) / 2}%{isMultiItem ? ' on Doc Fee' : ''})
                       </td>
                       <td style={{ padding: '5px 8px', textAlign: 'right', fontWeight: '600', color: '#000000' }}>
                         {cgstAmount > 0 ? money(cgstAmount) : '-'}
