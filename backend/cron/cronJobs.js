@@ -153,7 +153,7 @@ const initCronJobs = () => {
         }
     });
 
-    // Run every 10 minutes: Check for enquiries not accepted within 48 hours and re-post them
+    // Run every 10 minutes: Check for enquiries not accepted within 24 hours and re-post them
     // CRITICAL: Applies ONLY to enquiries created on or after 1 December 2026 (00:00:00 IST / UTC cutoff)
     // Rule:
     // 1. Mention "Non-Accepted" badge
@@ -164,15 +164,15 @@ const initCronJobs = () => {
         try {
             const Enquiry = require('../models/Enquiry');
             const now = new Date();
-            const fortyEightHoursAgo = new Date(now.getTime() - 48 * 60 * 60 * 1000);
+            const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
             const CUTOFF_START_DATE = new Date('2026-12-01T00:00:00.000+05:30'); // 1 Dec 2026
 
-            // Find enquiries created ON OR AFTER 1 Dec 2026, older than 48 hours, that:
+            // Find enquiries created ON OR AFTER 1 Dec 2026, older than 24 hours, that:
             // - are broadcasted (or active direct enquiries)
             // - have not been accepted yet (status !== 'Accepted' and no responses with status === 'Accepted')
             // - haven't been re-broadcasted yet
             const unacceptedEnquiries = await Enquiry.find({
-                createdAt: { $gte: CUTOFF_START_DATE, $lte: fortyEightHoursAgo },
+                createdAt: { $gte: CUTOFF_START_DATE, $lte: twentyFourHoursAgo },
                 status: { $ne: 'Accepted' },
                 isRebroadcast: { $ne: true },
                 isBroadcasted: true,
@@ -180,7 +180,7 @@ const initCronJobs = () => {
             });
 
             if (unacceptedEnquiries && unacceptedEnquiries.length > 0) {
-                console.log(`[CRON] Found ${unacceptedEnquiries.length} unaccepted enquiry(s) created on/after 1 Dec 2026 older than 48 hours to re-post.`);
+                console.log(`[CRON] Found ${unacceptedEnquiries.length} unaccepted enquiry(s) created on/after 1 Dec 2026 older than 24 hours to re-post.`);
 
                 for (const enq of unacceptedEnquiries) {
                     const originalDate = enq.originalCreatedAt || enq.createdAt;
@@ -204,7 +204,7 @@ const initCronJobs = () => {
                 }
             }
         } catch (err) {
-            console.error('[CRON ERROR] 48-Hour Unaccepted Enquiry Rebroadcast Cron:', err);
+            console.error('[CRON ERROR] 24-Hour Unaccepted Enquiry Rebroadcast Cron:', err);
         }
     });
 };
