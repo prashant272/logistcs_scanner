@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { User, ShieldCheck, Upload, FileText, Image as ImageIcon, Loader2, Info, Landmark, MapPin, Settings2, Gift } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import axios from 'axios';
@@ -30,58 +30,69 @@ const VendorProfileTab = ({ user: propUser }) => {
   const { user: authUser, updateProfile } = useAuth();
   const user = propUser || authUser;
 
-    // Fallbacks for existing users who registered before strict separation
-    const addressParts = (user?.address || '').split(',').map(s => s.trim());
-    const defaultCity = user?.city || (addressParts.length >= 3 ? addressParts[addressParts.length - 3] : '');
-    const defaultState = user?.state || (addressParts.length >= 2 ? addressParts[addressParts.length - 2] : '');
-    const defaultCountry = user?.country || (addressParts.length >= 1 ? addressParts[addressParts.length - 1] : '');
-  const [formData, setFormData] = useState({
-    firstName: user?.firstName || (user?.name ? user.name.split(' ')[0] : ''),
-    lastName: user?.lastName || (user?.name ? user.name.split(' ').slice(1).join(' ') : ''),
-    email: user?.email || '',
-    phone: user?.phone || '',
-    company: user?.company || '',
-    address: user?.address || '',
-    profilePhoto: user?.profilePhoto || '',
-    uploadedDocument: user?.uploadedDocument || '',
-    uploadedCertificate: user?.uploadedCertificate || '',
-    uploadedInvoice: user?.uploadedInvoice || '',
-    country: defaultCountry,
-    city: defaultCity,
-    state: defaultState,
-    pincode: user?.pincode || '',
-    website: user?.website || '',
-    alternativeEmail: user?.alternativeEmail || '',
-    alternativeNumber: user?.alternativeNumber || '',
-    dateOfIncorporation: user?.dateOfIncorporation ? new Date(user.dateOfIncorporation).toISOString().split('T')[0] : '',
-    companyAge: user?.companyAge || '',
-    directorsNames: user?.directorsNames || '',
-    directorsCount: user?.directorsCount || 0,
-    lastYearTurnover: user?.lastYearTurnover || '',
-    companyProfile: user?.companyProfile || '',
-    serviceIn: user?.serviceIn || 'Both', // 'B2B', 'B2C', 'Both'
-    services: user?.services || [], // ['Air', 'Sea', 'Land', 'Warehouse', 'CHA']
-    vendorTypes: user?.vendorTypes || ['Freight forwarder'],
-    deductionPercentage: user?.deductionPercentage || 0.00,
-    gst: user?.gst || '',
-    pan: user?.pan || '',
-    serviceLocations: user?.serviceLocations || [],
-    takesCreditDays: user?.takesCreditDays || 0,
-    givesCreditDays: user?.givesCreditDays || 0,
-    employeesCount: user?.employeesCount || '',
-    branchesCount: user?.branchesCount || '',
-    onTimeDelivery: user?.onTimeDelivery || '',
-    responseTime: user?.responseTime || '',
-    industriesServed: user?.industriesServed || [],
-    countriesServed: user?.countriesServed || [],
-    portsCovered: user?.portsCovered || [],
-    whyChooseUs: user?.whyChooseUs || [],
-    certifications: user?.certifications || [],
-    headOffice: user?.headOffice || '',
-    workingHours: user?.workingHours || '',
-    socialLinks: user?.socialLinks || { linkedin: '', facebook: '', twitter: '', instagram: '' },
-    faqs: user?.faqs || []
-  });
+  const buildFormStateFromUser = (u) => {
+    const parts = (u?.address || '').split(',').map(s => s.trim());
+    const cityVal = u?.city || (parts.length >= 3 ? parts[parts.length - 3] : '');
+    const stateVal = u?.state || (parts.length >= 2 ? parts[parts.length - 2] : '');
+    const countryVal = u?.country || (parts.length >= 1 ? parts[parts.length - 1] : '');
+    return {
+      firstName: u?.firstName || (u?.name ? u.name.split(' ')[0] : ''),
+      lastName: u?.lastName || (u?.name ? u.name.split(' ').slice(1).join(' ') : ''),
+      email: u?.email || '',
+      phone: u?.phone || '',
+      company: u?.company || '',
+      address: u?.address || '',
+      profilePhoto: u?.profilePhoto || '',
+      uploadedDocument: u?.uploadedDocument || '',
+      uploadedCertificate: u?.uploadedCertificate || '',
+      uploadedInvoice: u?.uploadedInvoice || '',
+      country: countryVal,
+      city: cityVal,
+      state: stateVal,
+      pincode: u?.pincode || '',
+      website: u?.website || '',
+      alternativeEmail: u?.alternativeEmail || '',
+      alternativeNumber: u?.alternativeNumber || '',
+      dateOfIncorporation: u?.dateOfIncorporation ? new Date(u.dateOfIncorporation).toISOString().split('T')[0] : '',
+      companyAge: u?.companyAge || '',
+      directorsNames: u?.directorsNames || '',
+      directorsCount: u?.directorsCount || 0,
+      lastYearTurnover: u?.lastYearTurnover || '',
+      companyProfile: u?.companyProfile || '',
+      serviceIn: u?.serviceIn || 'Both',
+      services: u?.services || [],
+      vendorTypes: u?.vendorTypes || ['Freight forwarder'],
+      deductionPercentage: u?.deductionPercentage || 0.00,
+      gst: u?.gst || '',
+      pan: u?.pan || '',
+      serviceLocations: u?.serviceLocations || [],
+      takesCreditDays: u?.takesCreditDays || 0,
+      givesCreditDays: u?.givesCreditDays || 0,
+      employeesCount: u?.employeesCount || '',
+      branchesCount: u?.branchesCount || '',
+      onTimeDelivery: u?.onTimeDelivery || '',
+      responseTime: u?.responseTime || '',
+      industriesServed: u?.industriesServed || [],
+      countriesServed: u?.countriesServed || [],
+      portsCovered: u?.portsCovered || [],
+      whyChooseUs: u?.whyChooseUs || [],
+      certifications: u?.certifications || [],
+      headOffice: u?.headOffice || '',
+      workingHours: u?.workingHours || '',
+      socialLinks: u?.socialLinks || { linkedin: '', facebook: '', twitter: '', instagram: '' },
+      faqs: u?.faqs || []
+    };
+  };
+
+  const [formData, setFormData] = useState(() => buildFormStateFromUser(user));
+  const hydratedUserIdRef = useRef(user?._id || null);
+
+  useEffect(() => {
+    if (user?._id && hydratedUserIdRef.current !== user._id) {
+      hydratedUserIdRef.current = user._id;
+      setFormData(buildFormStateFromUser(user));
+    }
+  }, [user]);
 
   const [newLocation, setNewLocation] = useState('');
 

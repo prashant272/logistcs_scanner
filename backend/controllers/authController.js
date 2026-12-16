@@ -581,8 +581,26 @@ exports.updateUserProfile = async (req, res) => {
 
         let changes = [];
 
+        // Guard against stale/unhydrated form submissions accidentally wiping out many existing fields at once
+        const wipeCandidates = fieldsToUpdate.filter(field => {
+            const incoming = req.body[field];
+            const existing = user[field];
+            if (incoming === undefined || !existing) return false;
+            if (Array.isArray(existing) && Array.isArray(incoming)) {
+                return existing.length > 0 && incoming.length === 0;
+            }
+            if (typeof existing === 'string' && typeof incoming === 'string') {
+                return existing.trim().length > 0 && incoming.trim() === '';
+            }
+            return false;
+        });
+        const isBulkEmptyWipe = wipeCandidates.length >= 5 && !req.body.allowClearFields;
+
         fieldsToUpdate.forEach(field => {
             if (req.body[field] !== undefined) {
+                if (isBulkEmptyWipe && wipeCandidates.includes(field)) {
+                    return; // Preserve existing value on bulk empty-form overwrite
+                }
                 // If it's an array (like services, vendorTypes)
                 if (Array.isArray(req.body[field])) {
                     const oldArr = user[field] || [];
