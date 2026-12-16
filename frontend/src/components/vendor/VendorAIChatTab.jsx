@@ -39,6 +39,14 @@ const QUICK_CARDS = [
         title: "Shipping Routes & Port Guide", 
         desc: "Explore loading ports, transit schedules, and freight rate benchmarks", 
         prompt: "Shipping Routes & Port Guide"
+    },
+    {
+        id: 4,
+        icon: Compass,
+        color: "emerald",
+        title: "Logistics Knowledge AI",
+        desc: "Ask Incoterms, HS codes, customs, documentation & global shipping rules via Direct LLM",
+        prompt: "__LOGISTICS_KNOWLEDGE__"
     }
 ];
 
@@ -661,6 +669,7 @@ const VendorAIChatTab = () => {
     const [loading, setLoading] = useState(false);
     const [isListening, setIsListening] = useState(false);
     const [copiedIdx, setCopiedIdx] = useState(null);
+    const [isKnowledgeMode, setIsKnowledgeMode] = useState(false);
     const messagesEndRef = useRef(null);
     const recognitionRef = useRef(null);
 
@@ -1085,8 +1094,64 @@ const VendorAIChatTab = () => {
         const text = (queryText || input).trim();
         if (!text || loading) return;
 
+        if (text === '__LOGISTICS_KNOWLEDGE__') {
+            setIsKnowledgeMode(true);
+            setMessages([
+                {
+                    sender: 'bot',
+                    text: "### 📚 Logistics Knowledge AI (Direct LLM)\n\nAsk me anything about **Incoterms (FOB, CIF, DDP)**, **HS Codes**, **Customs Clearance**, **Documentation**, **FCL / LCL**, or **Global Shipping Rules** using the input box below.\n\n*(Tip: If you ask about **freight prices**, **shipping routes**, or **vendors**, I will automatically show live portal results from the 3 main tabs.)*"
+                }
+            ]);
+            return;
+        }
+
         // Check if query is about location search without specific city/country
         const lower = text.toLowerCase();
+        const isPriceOrQuote = /\b(price|rate|rates|quote|cost|charges|freight rate|bhada|kitna|book)\b/i.test(lower);
+        const isVendorQuery = /\b(vendor|vendors|forwarder|forwarders|agent|agents|cha|transporter|company|companies)\b/i.test(lower);
+        const isRouteOrPort = /\b(route|routes|port|ports|transit|schedule|icd|nhava sheva|mundra|jebel ali|shanghai|shipping route)\b/i.test(lower);
+        const hasOriginDest = /\bto\b|\bfrom\b/i.test(lower);
+        const isPortalTabQuery = isPriceOrQuote || isVendorQuery || isRouteOrPort;
+
+        if (isKnowledgeMode && !isPortalTabQuery) {
+            const newMessages = [...messages, { sender: 'user', text }];
+            setMessages(newMessages);
+            setInput('');
+            setLoading(true);
+            try {
+                const res = await api.post('/chatbot/knowledge', {
+                    query: text,
+                    history: newMessages.map(m => ({ sender: m.sender, text: m.text }))
+                });
+                setMessages([
+                    ...newMessages,
+                    {
+                        sender: 'bot',
+                        text: res.data?.reply || 'No response received.'
+                    }
+                ]);
+            } catch (error) {
+                console.error('Logistics Knowledge error:', error);
+                setMessages([
+                    ...newMessages,
+                    {
+                        sender: 'bot',
+                        text: error.response?.data?.message || 'Unable to fetch logistics knowledge right now.'
+                    }
+                ]);
+            } finally {
+                setLoading(false);
+            }
+            return;
+        }
+
+        let effectiveText = text;
+        if (isKnowledgeMode && isPortalTabQuery) {
+            setIsKnowledgeMode(false);
+            if (isPriceOrQuote && !hasOriginDest) {
+                effectiveText = 'Search best freight quote and book';
+            }
+        }
         if (
             (lower.includes('find vendor') || lower.includes('search vendor')) &&
             (lower.includes('country') || lower.includes('city') || lower.includes('location')) &&
@@ -1104,7 +1169,7 @@ const VendorAIChatTab = () => {
 
         try {
             const res = await api.post('/chatbot/query', {
-                message: text,
+                message: effectiveText,
                 user: user ? { _id: user._id, name: user.name, email: user.email, phone: user.phone, company: user.company } : null,
                 lastContext,
                 history: newMessages.map(m => ({ sender: m.sender, text: m.text }))
@@ -1204,8 +1269,8 @@ const VendorAIChatTab = () => {
                             </p>
                         </div>
 
-                        {/* 3 Clean Action Cards Grid in one row */}
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {/* 4 Clean Action Cards Grid in one row */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                             {QUICK_CARDS.map((card) => {
                                 const CardIcon = card.icon;
                                 return (

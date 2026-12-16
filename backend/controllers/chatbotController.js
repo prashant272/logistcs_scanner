@@ -1961,3 +1961,45 @@ Keep formatting clean with clear markdown bold headers.`;
         });
     }
 };
+
+// Direct LLM endpoint for Logistics Knowledge Box
+exports.handleLogisticsKnowledge = async (req, res) => {
+    try {
+        const { query, history = [] } = req.body;
+        if (!query || !String(query).trim()) {
+            return res.status(400).json({ success: false, message: 'Query is required.' });
+        }
+
+        const knowledgeSystem = `You are a Senior Global Logistics, Customs, Incoterms & Supply Chain Knowledge Expert for **Logistics Scanner**.
+Answer the user's logistics-related question clearly, accurately, and practically:
+1. Cover Incoterms (FOB, CIF, EXW, DDP, etc.), HS codes, customs clearance, Bill of Lading / Air Waybill, FCL/LCL, container specs, detention/demurrage, DG cargo, export/import documentation, and freight terminology.
+2. Format cleanly with ### headings, **bold** key terms, and concise bullet points.
+3. Do NOT invent fake portal prices or fake vendor names.`;
+
+        const aiReply = await queryOpenRouter(
+            String(query).trim(),
+            isExplicitHindi(query),
+            Array.isArray(history) ? history : [],
+            knowledgeSystem
+        );
+
+        if (!aiReply) {
+            return res.status(503).json({
+                success: false,
+                message: 'AI Knowledge service is temporarily unavailable. Please try again.'
+            });
+        }
+
+        return res.json({
+            success: true,
+            reply: aiReply
+        });
+    } catch (error) {
+        console.error('Logistics Knowledge Error:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Error fetching logistics knowledge.',
+            error: error.message
+        });
+    }
+};
