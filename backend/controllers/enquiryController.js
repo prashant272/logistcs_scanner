@@ -979,22 +979,25 @@ exports.getClientEnquiries = async (req, res) => {
 exports.getVendorStats = async (req, res) => {
     try {
         const isAdmin = req.user.id === 'ad0000000000000000000000';
+        const User = require('../models/User');
         let currentUser = null;
 
         if (isAdmin) {
             currentUser = { role: 'admin' };
         } else {
-            const User = require('../models/User');
-            currentUser = await User.findById(req.user.id);
+            currentUser = await User.findById(req.user.id).populate('activePlan');
             if (!currentUser || (currentUser.verificationStatus !== 'Approved' && currentUser.verificationStatus !== 'Pre Approved' && currentUser.role === 'vendor')) {
                 return res.json({
                     myEnquiries: { total: 0, accepted: 0, locked: 0, rejected: 0, declined: 0 },
                     directEnquiries: { total: 0, accepted: 0, locked: 0, rejected: 0, declined: 0 },
+                    b2bEnquiries: { total: 0, accepted: 0, locked: 0, rejected: 0, declined: 0 },
                     myBookings: { total: 0, accepted: 0, declined: 0, upcomingPaymentDue: 0, dueIn5Days: 0 },
                     directBookings: { total: 0, accepted: 0, declined: 0, upcomingPaymentDue: 0, dueIn5Days: 0 }
                 });
             }
         }
+
+        const vendorIdsForB2b = !isAdmin ? await User.find({ role: 'vendor' }).distinct('_id') : [];
 
         const buildQuery = (type, isBookingFilter) => {
             let query = {};
@@ -1006,6 +1009,20 @@ exports.getVendorStats = async (req, res) => {
                     if (type === 'my') {
                         // Enquiries targeted specifically to this vendor. Only visible if broadcasted.
                         query = { vendor: new mongoose.Types.ObjectId(req.user.id), isDirect: false, isBroadcasted: true };
+                    } else if (type === 'b2b') {
+                        const hasActivePlan = currentUser.activePlan && currentUser.planEndDate && new Date(currentUser.planEndDate) > new Date();
+                        const isPaid = hasActivePlan && currentUser.activePlan && currentUser.activePlan.price > 0 && (!currentUser.activePlan.name || currentUser.activePlan.name.toLowerCase() !== 'vendor lite');
+                        const paidOnlyCondition = !isPaid ? { paidVendorOnly: { $ne: true } } : {};
+
+                        query = {
+                            isDirect: true,
+                            isBroadcasted: true,
+                            ...paidOnlyCondition,
+                            $or: [
+                                { client: { $in: vendorIdsForB2b, $ne: new mongoose.Types.ObjectId(req.user.id) } },
+                                { isPremiumCustomerLead: true }
+                            ]
+                        };
                     } else {
                         // Marketplace enquiries. Only visible if broadcasted.
                         const hasActivePlan = currentUser.activePlan && currentUser.planEndDate && new Date(currentUser.planEndDate) > new Date();
@@ -1016,10 +1033,10 @@ exports.getVendorStats = async (req, res) => {
                     }
                 }
             } else {
-                query = { isDirect: type === 'direct', isBooking: isBookingFilter };
+                query = { isDirect: type === 'direct' || type === 'b2b', isBooking: isBookingFilter };
             }
 
-            if (!isAdmin && type === 'direct' && !isBookingFilter && currentUser) {
+            if (!isAdmin && (type === 'direct' || type === 'b2b') && !isBookingFilter && currentUser) {
                 if (currentUser.approvedAt) {
                     query.createdAt = { $gte: currentUser.approvedAt };
                 } else if (currentUser.createdAt) {
@@ -1256,9 +1273,10 @@ exports.getVendorStats = async (req, res) => {
 
         const Enquiry = require('../models/Enquiry');
 
-        const [myEnqsRes, directEnqsRes, myBkgsRes, directBkgsRes] = await Promise.all([
+        const [myEnqsRes, directEnqsRes, b2bEnqsRes, myBkgsRes, directBkgsRes] = await Promise.all([
             Enquiry.aggregate(enqPipeline(buildQuery('my', false), 'my')),
             Enquiry.aggregate(enqPipeline(buildQuery('direct', false), 'direct')),
+            Enquiry.aggregate(enqPipeline(buildQuery('b2b', false), 'direct')),
             Enquiry.aggregate(bkgPipeline(buildQuery('my', true))),
             Enquiry.aggregate(bkgPipeline(buildQuery('direct', true)))
         ]);
@@ -1269,6 +1287,7 @@ exports.getVendorStats = async (req, res) => {
         res.json({
             myEnquiries: myEnqsRes.length > 0 ? { ...defaultEnqStats, ...myEnqsRes[0] } : defaultEnqStats,
             directEnquiries: directEnqsRes.length > 0 ? { ...defaultEnqStats, ...directEnqsRes[0] } : defaultEnqStats,
+            b2bEnquiries: b2bEnqsRes.length > 0 ? { ...defaultEnqStats, ...b2bEnqsRes[0] } : defaultEnqStats,
             myBookings: myBkgsRes.length > 0 ? { ...defaultBkgStats, ...myBkgsRes[0] } : defaultBkgStats,
             directBookings: directBkgsRes.length > 0 ? { ...defaultBkgStats, ...directBkgsRes[0] } : defaultBkgStats
         });

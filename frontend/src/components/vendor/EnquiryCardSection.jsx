@@ -1,15 +1,16 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Landmark, MessageSquare, FileText, CheckCircle2, XCircle, ArrowRight } from 'lucide-react';
+import { Landmark, MessageSquare, FileText, CheckCircle2, XCircle, ArrowRight, Building2 } from 'lucide-react';
 
 const EnquiryCardSection = ({ title, type, enquiryCount, acceptedCount, rejectedCount, lockedCount }) => {
   const isDirect = type === 'direct';
-  const targetLink = isDirect ? '/vendor/direct-enquiries' : '/vendor/my-enquiries';
+  const isB2b = type === 'b2b';
+  const targetLink = isB2b ? '/vendor/b2b-enquiries' : (isDirect ? '/vendor/direct-enquiries' : '/vendor/my-enquiries');
 
   return (
     <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-[0_12px_40px_rgba(11,30,67,0.03)] space-y-5">
       <h3 className="text-xs font-black !text-[#0B1E43] uppercase tracking-widest flex items-center gap-2">
-        {isDirect ? <MessageSquare size={16} className="text-[#0066FF]" /> : <Landmark size={16} className="text-[#0066FF]" />}
+        {isB2b ? <Building2 size={16} className="text-[#0066FF]" /> : (isDirect ? <MessageSquare size={16} className="text-[#0066FF]" /> : <Landmark size={16} className="text-[#0066FF]" />)}
         {title}
       </h3>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">

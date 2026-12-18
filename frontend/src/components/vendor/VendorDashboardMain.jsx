@@ -145,12 +145,17 @@ const VendorDashboardMain = () => {
     const myEnqTotal = stats?.myEnquiries?.total || 0;
     const myEnqLockedCount = stats?.myEnquiries?.locked || 0;
     const myEnqAccepted = stats?.myEnquiries?.accepted || 0;
-    const myEnqRejected = stats?.myEnquiries?.rejected || 0;
+    const myEnqRejected = (stats?.myEnquiries?.rejected || 0) + (stats?.myEnquiries?.declined || 0);
 
     const directEnqTotal = stats?.directEnquiries?.total || 0;
     const directEnqLockedCount = stats?.directEnquiries?.locked || 0;
     const directEnqAccepted = stats?.directEnquiries?.accepted || 0;
-    const directEnqRejected = stats?.directEnquiries?.rejected || 0;
+    const directEnqRejected = (stats?.directEnquiries?.rejected || 0) + (stats?.directEnquiries?.declined || 0);
+
+    const b2bEnqTotal = stats?.b2bEnquiries?.total || 0;
+    const b2bEnqLockedCount = stats?.b2bEnquiries?.locked || 0;
+    const b2bEnqAccepted = stats?.b2bEnquiries?.accepted || 0;
+    const b2bEnqRejected = (stats?.b2bEnquiries?.rejected || 0) + (stats?.b2bEnquiries?.declined || 0);
 
     const myBookingsCount = stats?.myBookings?.total || 0;
     const directBookingsCount = stats?.directBookings?.total || 0;
@@ -393,6 +398,16 @@ const VendorDashboardMain = () => {
                                 acceptedCount={directEnqAccepted}
                                 rejectedCount={directEnqRejected}
                                 lockedCount={directEnqLockedCount}
+                            />
+
+                            {/* B2B ENQUIRIES */}
+                            <EnquiryCardSection
+                                title="B2B Enquiries"
+                                type="b2b"
+                                enquiryCount={b2bEnqTotal}
+                                acceptedCount={b2bEnqAccepted}
+                                rejectedCount={b2bEnqRejected}
+                                lockedCount={b2bEnqLockedCount}
                             />
 
                             {/* BOOKING AND FINANCE GRID */}

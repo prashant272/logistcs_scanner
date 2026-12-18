@@ -50,6 +50,7 @@ import Footer from './components/common/Footer';
 import ScrollRestoration from './components/common/ScrollRestoration';
 import ScrollToTopButton from './components/common/ScrollToTopButton';
 import WhatsAppButton from './components/common/WhatsAppButton';
+import FloatingAIButton from './components/common/FloatingAIButton';
 import CartDrawer from './components/public/CartDrawer';
 import { CartProvider } from './context/CartContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -214,6 +215,7 @@ function App() {
                 <Router>
                   <ScrollRestoration />
                   <ScrollToTopButton />
+                  <FloatingAIButton />
                   <WhatsAppButton />
                   <GlobalPopup />
                   <Suspense fallback={<PageLoader />}>
@@ -273,6 +275,7 @@ function App() {
                       <Route path="/customer" element={<CustomerPrivateRoute><CustomerDashboard /></CustomerPrivateRoute>}>
                         <Route index element={<Navigate to="/customer/dashboard" replace />} />
                         <Route path="dashboard" element={<CustomerMainDashboard />} />
+                        <Route path="ai-assistant" element={<VendorAIChatTab />} />
                         <Route path="search-price" element={<SearchPrice isDashboard={true} />} />
                         <Route path="search-results" element={<SearchResults />} />
                         <Route path="direct-enquiry" element={<CustomerEnquiriesTab title="Direct Enquiry" type="direct" />} />
@@ -348,6 +351,7 @@ function App() {
                               <Route path="/support" element={<Support />} />
                               <Route path="/download-app" element={<DownloadApp />} />
                               <Route path="/partner-credit-program" element={<PartnerCreditProgram />} />
+                              <Route path="/ai-assistant" element={<div className="pt-24 pb-8 px-4 max-w-6xl mx-auto"><VendorAIChatTab /></div>} />
 
                               <Route path="/upgrade" element={<CustomerPrivateRoute><PricingPlans /></CustomerPrivateRoute>} />
                               <Route path="/vendor-auth" element={<VendorAuth />} />

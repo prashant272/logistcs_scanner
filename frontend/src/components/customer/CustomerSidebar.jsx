@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
-    Truck, FileText, MessageSquare, AlertTriangle, LogOut, Search, User, Wallet, Crown, IndianRupee, PieChart, ChevronDown, LayoutDashboard
+    Truck, FileText, MessageSquare, AlertTriangle, LogOut, Search, User, Wallet, Crown, IndianRupee, PieChart, ChevronDown, LayoutDashboard, Bot
 } from 'lucide-react';
 
 const CustomerSidebar = ({ isSidebarOpen, logout }) => {
@@ -22,6 +22,7 @@ const CustomerSidebar = ({ isSidebarOpen, logout }) => {
     // Sidebar navigation items for customer dashboard
     const allNavItems = [
         { type: 'link', name: 'Dashboard', path: '/customer/dashboard', icon: <LayoutDashboard size={18} /> },
+        { type: 'link', name: 'Logistics AI Bot', path: '/customer/ai-assistant', icon: <Bot size={18} />, badge: 'AI' },
         { type: 'link', name: 'Live Price', path: '/customer/search-price', icon: <Search size={18} /> },
         { type: 'link', name: 'Plans', path: '/customer/plans', icon: <Crown size={18} />, isHighlight: true },
         {

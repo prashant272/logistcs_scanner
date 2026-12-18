@@ -660,7 +660,7 @@ const RouteSelectorWidget = ({ onSearch }) => {
     );
 };
 
-const VendorAIChatTab = () => {
+const VendorAIChatTab = ({ isCompact = false }) => {
     const { user } = useAuth();
     const navigate = useNavigate();
     const [input, setInput] = useState('');
@@ -1252,25 +1252,25 @@ const VendorAIChatTab = () => {
             </div>
 
             {/* Chat Body */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-slate-50/60">
-                {/* Initial View: 7 Quick Prompt Cards */}
+            <div className={`flex-1 overflow-y-auto ${isCompact ? 'p-4 space-y-4' : 'p-6 space-y-6'} bg-slate-50/60 text-slate-900`}>
+                {/* Initial View: 4 Quick Prompt Cards */}
                 {messages.length === 0 && (
-                    <div className="max-w-4xl mx-auto py-6 space-y-6">
-                        <div className="text-center space-y-2.5">
+                    <div className={`max-w-4xl mx-auto ${isCompact ? 'py-2 space-y-4' : 'py-6 space-y-6'}`}>
+                        <div className="text-center space-y-2">
                             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold shadow-2xs">
                                 <Sparkles className="w-3.5 h-3.5 text-blue-600" />
                                 Smart Logistics AI
                             </div>
-                            <h3 className="text-2xl font-black text-slate-900 tracking-tight">
+                            <h3 className={`${isCompact ? 'text-lg' : 'text-2xl'} font-black text-slate-900 tracking-tight`}>
                                 Find the Best Freight Forwarders & Live Shipping Rates
                             </h3>
-                            <p className="text-sm text-slate-600 max-w-lg mx-auto font-medium">
+                            <p className={`${isCompact ? 'text-xs' : 'text-sm'} text-slate-600 max-w-lg mx-auto font-medium`}>
                                 Choose one of the quick options below or type your freight requirement in English or Hindi.
                             </p>
                         </div>
 
-                        {/* 4 Clean Action Cards Grid in one row */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        {/* 4 Clean Action Cards Grid */}
+                        <div className={`grid ${isCompact ? 'grid-cols-1 sm:grid-cols-2 gap-3' : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4'}`}>
                             {QUICK_CARDS.map((card) => {
                                 const CardIcon = card.icon;
                                 return (
