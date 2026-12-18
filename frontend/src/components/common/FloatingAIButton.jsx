@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Bot, X, Sparkles, Loader2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -7,7 +7,7 @@ const VendorAIChatTab = lazy(() => import('../vendor/VendorAIChatTab'));
 
 const GREETING_TEXT = 'Welcome to Logistics Scanner! I am Logistics AI Bot, how can I help you?';
 
-const speakGreeting = () => {
+const speakGreeting = (onSuccess) => {
     try {
         if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
         window.speechSynthesis.cancel();
@@ -15,6 +15,9 @@ const speakGreeting = () => {
         utterance.lang = 'en-IN';
         utterance.rate = 1;
         utterance.pitch = 1;
+        utterance.onstart = () => {
+            if (onSuccess) onSuccess();
+        };
         window.speechSynthesis.speak(utterance);
     } catch {
         // Ignore browser autoplay restrictions
@@ -34,6 +37,25 @@ const FloatingAIButton = () => {
         }
     });
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+    const hasSpokenRef = useRef(false);
+    const pendingSpeakRef = useRef(false);
+
+    useEffect(() => {
+        const handleFirstInteraction = () => {
+            if (pendingSpeakRef.current && !hasSpokenRef.current && !dismissed) {
+                pendingSpeakRef.current = false;
+                speakGreeting(() => {
+                    hasSpokenRef.current = true;
+                });
+            }
+        };
+        window.addEventListener('pointerdown', handleFirstInteraction, { once: true });
+        window.addEventListener('keydown', handleFirstInteraction, { once: true });
+        return () => {
+            window.removeEventListener('pointerdown', handleFirstInteraction);
+            window.removeEventListener('keydown', handleFirstInteraction);
+        };
+    }, [dismissed]);
 
     useEffect(() => {
         if (dismissed || isDrawerOpen) return;
@@ -46,7 +68,11 @@ const FloatingAIButton = () => {
                 sessionStorage.setItem('aiGreetingSpoken', 'true');
             } catch {}
             setShowGreeting(true);
-            speakGreeting();
+            pendingSpeakRef.current = true;
+            speakGreeting(() => {
+                hasSpokenRef.current = true;
+                pendingSpeakRef.current = false;
+            });
         }, 10000);
         return () => clearTimeout(timer);
     }, [dismissed, isDrawerOpen]);
