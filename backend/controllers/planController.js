@@ -723,3 +723,185 @@ exports.getUpgradeRequests = async (req, res) => {
         res.status(500).json({ message: 'Server error', error: error.message });
     }
 };
+
+// Public lookup vendor by email for Meta Ads ₹549 quick checkout
+exports.publicLookupVendor = async (req, res) => {
+    try {
+        const { email } = req.body;
+        if (!email || !String(email).trim()) {
+            return res.status(400).json({ message: 'Email is required' });
+        }
+
+        const vendor = await User.findOne({
+            email: String(email).trim().toLowerCase(),
+            role: 'vendor'
+        })
+            .select('_id name firstName lastName email phone company city state country verificationStatus')
+            .populate('activePlan', 'name price');
+
+        const plan = await Plan.findOne({ price: 449, status: 'Active', userType: 'vendor' })
+            || await Plan.findOne({ price: 449, userType: 'vendor' });
+
+        if (!plan) {
+            return res.status(404).json({ message: '₹449 Plan is currently unavailable.' });
+        }
+
+        if (!vendor) {
+            return res.json({ found: false, vendor: null, plan });
+        }
+
+        res.json({ found: true, vendor, plan });
+    } catch (error) {
+        console.error('Public Lookup Vendor Error:', error);
+        res.status(500).json({ message: 'Server error', error: error.message });
+    }
+};
+
+// Public Razorpay order creation for ₹549 quick checkout
+exports.publicCreateRazorpayOrder = async (req, res) => {
+    try {
+        const { vendorId, planId } = req.body;
+        if (!planId) {
+            return res.status(400).json({ message: 'planId is required' });
+        }
+
+        const vendor = vendorId ? await User.findById(vendorId) : null;
+        const plan = await Plan.findById(planId);
+        if (!plan) {
+            return res.status(404).json({ message: 'Plan not found' });
+        }
+
+        const basePrice = Number(plan.price) || 449;
+        const gstAmount = Math.round((basePrice * 18) / 100);
+        const totalAmount = basePrice + gstAmount;
+        const amountInPaise = Math.round(totalAmount * 100);
+
+        const keyId = process.env.RAZORPAY_KEY_ID || 'rzp_test_SQFIjwkG0C66Mu';
+        const keySecret = process.env.RAZORPAY_KEY_SECRET || '1Z1SD6PB3KZG5IVSyZ7FitVD';
+
+        const axios = require('axios');
+        const authHeader = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+
+        const rzpRes = await axios.post(
+            'https://api.razorpay.com/v1/orders',
+            {
+                amount: amountInPaise,
+                currency: 'INR',
+                receipt: `pub_${vendor ? vendor._id.toString().slice(-6) : 'new'}_${Date.now().toString().slice(-6)}`
+            },
+            {
+                headers: {
+                    Authorization: `Basic ${authHeader}`,
+                    'Content-Type': 'application/json'
+                }
+            }
+        );
+
+        const order = rzpRes.data;
+
+        res.json({
+            order,
+            keyId,
+            basePrice,
+            gstAmount,
+            totalAmount
+        });
+    } catch (error) {
+        console.error('Public Razorpay Order Error:', error);
+        res.status(500).json({ message: 'Failed to create payment order', error: error.message });
+    }
+};
+
+// Public Razorpay payment verification & plan activation
+exports.publicVerifyRazorpayPayment = async (req, res) => {
+    try {
+        const { razorpay_order_id, razorpay_payment_id, razorpay_signature, vendorId, planId, name, email, phone, company } = req.body;
+        const keySecret = process.env.RAZORPAY_KEY_SECRET || '1Z1SD6PB3KZG5IVSyZ7FitVD';
+
+        const crypto = require('crypto');
+        const generatedSignature = crypto
+            .createHmac('sha256', keySecret)
+            .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+            .digest('hex');
+
+        if (generatedSignature !== razorpay_signature) {
+            return res.status(400).json({ message: 'Payment verification failed (Invalid signature)' });
+        }
+
+        const plan = await Plan.findById(planId);
+        if (!plan) {
+            return res.status(404).json({ message: 'Plan not found' });
+        }
+
+        const planStartDate = new Date();
+        const planEndDate = new Date(planStartDate);
+        planEndDate.setMonth(planEndDate.getMonth() + 1);
+
+        let updatedVendor = null;
+        let isNewVendor = false;
+
+        if (vendorId) {
+            updatedVendor = await User.findByIdAndUpdate(
+                vendorId,
+                {
+                    activePlan: plan._id,
+                    planStartDate,
+                    planEndDate
+                },
+                { new: true }
+            ).select('-password').populate('activePlan');
+        } else {
+            const cleanEmail = String(email || '').trim().toLowerCase();
+            if (!cleanEmail) {
+                return res.status(400).json({ message: 'Email is required to register vendor.' });
+            }
+
+            let existing = await User.findOne({ email: cleanEmail });
+            if (existing) {
+                updatedVendor = await User.findByIdAndUpdate(
+                    existing._id,
+                    {
+                        activePlan: plan._id,
+                        planStartDate,
+                        planEndDate
+                    },
+                    { new: true }
+                ).select('-password').populate('activePlan');
+            } else {
+                const bcrypt = require('bcryptjs');
+                const salt = await bcrypt.genSalt(10);
+                const hashedPassword = await bcrypt.hash(Math.random().toString(36).slice(-10) + Date.now(), salt);
+
+                const created = await User.create({
+                    name: (name || 'Vendor').trim(),
+                    email: cleanEmail,
+                    phone: (phone || '0000000000').trim(),
+                    company: (company || name || '').trim(),
+                    password: hashedPassword,
+                    role: 'vendor',
+                    isVerified: true,
+                    verificationStatus: 'Approved',
+                    approvedAt: planStartDate,
+                    createdVia: 'self',
+                    activePlan: plan._id,
+                    planStartDate,
+                    planEndDate
+                });
+                isNewVendor = true;
+                updatedVendor = await User.findById(created._id).select('-password').populate('activePlan');
+            }
+        }
+
+        res.json({
+            success: true,
+            isNewVendor,
+            message: isNewVendor
+                ? `Vendor registered and ${plan.name} activated successfully!`
+                : `${plan.name} activated successfully!`,
+            vendor: updatedVendor
+        });
+    } catch (error) {
+        console.error('Public Verify Payment Error:', error);
+        res.status(500).json({ message: 'Payment verification error', error: error.message });
+    }
+};

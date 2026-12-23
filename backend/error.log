@@ -1,0 +1,72 @@
+
+[2026-12-23T07:36:09.757Z] getVendorEnquiries ERROR: ReferenceError: vendorUser is not defined
+    at exports.getVendorEnquiries (E:\logostics_scanner-1\backend\controllers\enquiryController.js:662:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+
+[2026-12-23T07:36:11.100Z] getVendorEnquiries ERROR: ReferenceError: vendorUser is not defined
+    at exports.getVendorEnquiries (E:\logostics_scanner-1\backend\controllers\enquiryController.js:662:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+
+[2026-12-23T07:36:12.173Z] getVendorEnquiries ERROR: ReferenceError: vendorUser is not defined
+    at exports.getVendorEnquiries (E:\logostics_scanner-1\backend\controllers\enquiryController.js:662:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+
+[2026-12-23T07:36:54.732Z] getVendorEnquiries ERROR: ReferenceError: vendorUser is not defined
+    at exports.getVendorEnquiries (E:\logostics_scanner-1\backend\controllers\enquiryController.js:662:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+
+[2026-12-23T07:36:55.409Z] getVendorEnquiries ERROR: ReferenceError: vendorUser is not defined
+    at exports.getVendorEnquiries (E:\logostics_scanner-1\backend\controllers\enquiryController.js:662:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+
+[2026-12-23T07:36:57.823Z] getVendorEnquiries ERROR: ReferenceError: vendorUser is not defined
+    at exports.getVendorEnquiries (E:\logostics_scanner-1\backend\controllers\enquiryController.js:662:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+
+[2026-12-23T07:37:06.368Z] getVendorEnquiries ERROR: ReferenceError: vendorUser is not defined
+    at exports.getVendorEnquiries (E:\logostics_scanner-1\backend\controllers\enquiryController.js:662:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+
+[2026-12-23T07:37:06.392Z] getVendorEnquiries ERROR: ReferenceError: vendorUser is not defined
+    at exports.getVendorEnquiries (E:\logostics_scanner-1\backend\controllers\enquiryController.js:662:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+
+[2026-12-23T07:37:12.548Z] getVendorEnquiries ERROR: ReferenceError: vendorUser is not defined
+    at exports.getVendorEnquiries (E:\logostics_scanner-1\backend\controllers\enquiryController.js:662:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+
+[2026-12-23T07:37:13.864Z] getVendorEnquiries ERROR: ReferenceError: vendorUser is not defined
+    at exports.getVendorEnquiries (E:\logostics_scanner-1\backend\controllers\enquiryController.js:662:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+
+[2026-12-23T07:37:17.145Z] getVendorEnquiries ERROR: ReferenceError: vendorUser is not defined
+    at exports.getVendorEnquiries (E:\logostics_scanner-1\backend\controllers\enquiryController.js:662:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+
+[2026-12-23T07:37:20.584Z] getVendorEnquiries ERROR: ReferenceError: vendorUser is not defined
+    at exports.getVendorEnquiries (E:\logostics_scanner-1\backend\controllers\enquiryController.js:662:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+
+[2026-12-23T07:37:21.079Z] getVendorEnquiries ERROR: ReferenceError: vendorUser is not defined
+    at exports.getVendorEnquiries (E:\logostics_scanner-1\backend\controllers\enquiryController.js:662:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+
+[2026-12-23T07:37:27.533Z] getVendorEnquiries ERROR: ReferenceError: vendorUser is not defined
+    at exports.getVendorEnquiries (E:\logostics_scanner-1\backend\controllers\enquiryController.js:662:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+
+[2026-12-23T07:37:28.931Z] getVendorEnquiries ERROR: ReferenceError: vendorUser is not defined
+    at exports.getVendorEnquiries (E:\logostics_scanner-1\backend\controllers\enquiryController.js:662:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+
+[2026-12-23T07:37:36.354Z] getVendorEnquiries ERROR: ReferenceError: vendorUser is not defined
+    at exports.getVendorEnquiries (E:\logostics_scanner-1\backend\controllers\enquiryController.js:662:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+
+[2026-12-23T07:37:39.364Z] getVendorEnquiries ERROR: ReferenceError: vendorUser is not defined
+    at exports.getVendorEnquiries (E:\logostics_scanner-1\backend\controllers\enquiryController.js:662:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+
+[2026-12-23T07:37:54.434Z] getVendorEnquiries ERROR: ReferenceError: vendorUser is not defined
+    at exports.getVendorEnquiries (E:\logostics_scanner-1\backend\controllers\enquiryController.js:662:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)

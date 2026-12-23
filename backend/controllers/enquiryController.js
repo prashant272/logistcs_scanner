@@ -433,9 +433,12 @@ exports.getVendorEnquiries = async (req, res) => {
         }
 
         // Apply vendor filter date/service logic for direct incoming enquiries
+        const isPast549Plan = !isAdmin && hasActivePlan && currentUser?.activePlan && Number(currentUser.activePlan.price) === 449;
         if (!isAdmin && (type === 'direct' || type === 'b2b') && !isBookingFilter && currentUser) {
-            // Filter by creation date relative to user approval/creation
-            if (currentUser.approvedAt) {
+            // Filter by creation date relative to user approval/creation (or <= planStartDate for ₹549 past-data plan)
+            if (isPast549Plan) {
+                query.createdAt = { $lte: currentUser.planStartDate || new Date() };
+            } else if (currentUser.approvedAt) {
                 query.createdAt = { $gte: currentUser.approvedAt };
             } else if (currentUser.createdAt) {
                 query.createdAt = { $gte: currentUser.createdAt };
@@ -594,6 +597,28 @@ exports.getVendorEnquiries = async (req, res) => {
             }
         }
 
+        if (isPast549Plan && !isBookingFilter) {
+            const cutoffDate = currentUser.planStartDate || new Date();
+            const serviceConds = [{ responses: { $elemMatch: { vendor: req.user.id, status: { $in: ['Accepted', 'Quoted'] } } } }];
+            if (currentUser.services && currentUser.services.length > 0) {
+                serviceConds.push({ type: { $in: currentUser.services.map(s => s.toLowerCase().trim()) } });
+            }
+            const combined50 = await Enquiry.find({
+                isBroadcasted: true,
+                createdAt: { $lte: cutoffDate },
+                $or: [
+                    { vendor: req.user.id, isDirect: false },
+                    { isDirect: true, client: { $ne: req.user.id }, $or: serviceConds }
+                ]
+            })
+                .sort({ createdAt: -1 })
+                .limit(50)
+                .select('_id')
+                .lean();
+
+            query._id = { $in: combined50.map(d => d._id) };
+        }
+
         const totalCount = await Enquiry.countDocuments(query);
         let enquiries = [];
 
@@ -654,7 +679,9 @@ exports.getVendorEnquiries = async (req, res) => {
             const isPaidPlan = hasActivePlan && currentUser.activePlan && currentUser.activePlan.price > 0;
 
             let limitStartDate = new Date();
-            if (!isPaidPlan) {
+            if (hasActivePlan && Number(currentUser.activePlan?.price) === 449 && currentUser.planStartDate) {
+                limitStartDate = new Date(currentUser.planStartDate);
+            } else if (!isPaidPlan) {
                 // Free Plan: Yearly limit starting from August 1st
                 if (limitStartDate.getMonth() < 7) {
                     limitStartDate.setFullYear(limitStartDate.getFullYear() - 1);
@@ -748,7 +775,9 @@ exports.updateEnquiryStatus = async (req, res) => {
             }
 
             let limitStartDate = new Date();
-            if (!isPaidPlan) {
+            if (hasActivePlan && Number(vendorUser.activePlan?.price) === 449 && vendorUser.planStartDate) {
+                limitStartDate = new Date(vendorUser.planStartDate);
+            } else if (!isPaidPlan) {
                 // Free Plan: Yearly limit starting from August 1st
                 if (limitStartDate.getMonth() < 7) {
                     limitStartDate.setFullYear(limitStartDate.getFullYear() - 1);
@@ -1037,7 +1066,11 @@ exports.getVendorStats = async (req, res) => {
             }
 
             if (!isAdmin && (type === 'direct' || type === 'b2b') && !isBookingFilter && currentUser) {
-                if (currentUser.approvedAt) {
+                const hasActivePlanStat = currentUser.activePlan && currentUser.planEndDate && new Date(currentUser.planEndDate) > new Date();
+                const isPast549Stat = hasActivePlanStat && Number(currentUser.activePlan?.price) === 449;
+                if (isPast549Stat) {
+                    query.createdAt = { $lte: currentUser.planStartDate || new Date() };
+                } else if (currentUser.approvedAt) {
                     query.createdAt = { $gte: currentUser.approvedAt };
                 } else if (currentUser.createdAt) {
                     query.createdAt = { $gte: currentUser.createdAt };

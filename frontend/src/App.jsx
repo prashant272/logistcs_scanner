@@ -81,6 +81,7 @@ const Refund = lazy(() => import('./pages/public/Refund'));
 const Support = lazy(() => import('./pages/public/Support'));
 const DownloadApp = lazy(() => import('./pages/public/DownloadApp'));
 const PartnerCreditProgram = lazy(() => import('./pages/public/PartnerCreditProgram'));
+const QuickPlanCheckout = lazy(() => import('./pages/public/QuickPlanCheckout'));
 
 
 // Lazy loaded customer pages
@@ -351,6 +352,7 @@ function App() {
                               <Route path="/support" element={<Support />} />
                               <Route path="/download-app" element={<DownloadApp />} />
                               <Route path="/partner-credit-program" element={<PartnerCreditProgram />} />
+                              <Route path="/buy-549-plan" element={<QuickPlanCheckout />} />
                               <Route path="/ai-assistant" element={<div className="pt-24 pb-8 px-4 max-w-6xl mx-auto"><VendorAIChatTab /></div>} />
 
                               <Route path="/upgrade" element={<CustomerPrivateRoute><PricingPlans /></CustomerPrivateRoute>} />

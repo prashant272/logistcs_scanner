@@ -3,6 +3,11 @@ const router = express.Router();
 const planController = require('../controllers/planController');
 const authMiddleware = require('../middleware/authMiddleware');
 
+// Public Meta Ads Quick Checkout Routes
+router.post('/public-lookup-vendor', planController.publicLookupVendor);
+router.post('/public-razorpay-order', planController.publicCreateRazorpayOrder);
+router.post('/public-razorpay-verify', planController.publicVerifyRazorpayPayment);
+
 // All plan routes
 router.get('/', planController.getPlans);
 router.post('/upgrade', authMiddleware, planController.upgradeUserPlan);
