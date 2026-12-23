@@ -1019,8 +1019,16 @@ const VendorAIChatTab = ({ isCompact = false }) => {
         setLoading(true);
 
         try {
+            let effectiveUser = user ? { _id: user._id, name: user.name, email: user.email, phone: user.phone, company: user.company } : null;
+            if (!effectiveUser) {
+                try {
+                    const savedGuest = sessionStorage.getItem('aiGuestLeadData');
+                    if (savedGuest) effectiveUser = JSON.parse(savedGuest);
+                } catch {}
+            }
             const res = await api.post('/chatbot/query', {
                 message: promptText,
+                user: effectiveUser,
                 lastContext,
                 history: newMessages.map(m => ({ sender: m.sender, text: m.text }))
             });
@@ -1191,9 +1199,16 @@ const VendorAIChatTab = ({ isCompact = false }) => {
         setLoading(true);
 
         try {
+            let effectiveUser = user ? { _id: user._id, name: user.name, email: user.email, phone: user.phone, company: user.company } : null;
+            if (!effectiveUser) {
+                try {
+                    const savedGuest = sessionStorage.getItem('aiGuestLeadData');
+                    if (savedGuest) effectiveUser = JSON.parse(savedGuest);
+                } catch {}
+            }
             const res = await api.post('/chatbot/query', {
                 message: effectiveText,
-                user: user ? { _id: user._id, name: user.name, email: user.email, phone: user.phone, company: user.company } : null,
+                user: effectiveUser,
                 lastContext,
                 history: newMessages.map(m => ({ sender: m.sender, text: m.text }))
             });
@@ -1297,6 +1312,12 @@ const VendorAIChatTab = ({ isCompact = false }) => {
                                     });
                                     try {
                                         sessionStorage.setItem('aiGuestLeadSaved', 'true');
+                                        sessionStorage.setItem('aiGuestLeadData', JSON.stringify({
+                                            name: leadForm.name.trim(),
+                                            phone: leadForm.phone.trim(),
+                                            email: leadForm.email.trim(),
+                                            businessType: leadForm.businessType
+                                        }));
                                     } catch {}
                                     setGuestLeadSaved(true);
                                     setShowLeadGate(false);
