@@ -133,6 +133,7 @@ const VendorManagement = lazy(() => import('./pages/admin/VendorManagement'));
 const BulkEmail = lazy(() => import('./pages/admin/BulkEmail'));
 const LocationMaster = lazy(() => import('./pages/admin/LocationMaster'));
 const AdminComplaints = lazy(() => import('./pages/admin/AdminComplaints'));
+const AdminAiLeads = lazy(() => import('./pages/admin/AdminAiLeads'));
 const AdminInquiryListing = lazy(() => import('./pages/admin/AdminInquiryListing'));
 const AddRM = lazy(() => import('./pages/admin/AddRM'));
 const AdminFinanceListing = lazy(() => import('./pages/admin/AdminFinanceListing'));
@@ -236,6 +237,7 @@ function App() {
                         <Route path="ads" element={<AdminAds />} />
                         <Route path="customers" element={<CustomerManagement />} />
                         <Route path="enquiries" element={<AdminEnquiriesTab />} />
+                        <Route path="ai-leads" element={<AdminAiLeads />} />
 
                         {/* Reports routes */}
                         <Route path="reports/vendor-pricing" element={<VendorPricingManagement />} />

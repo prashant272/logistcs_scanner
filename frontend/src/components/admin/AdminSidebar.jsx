@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import {
     LayoutDashboard, User, Truck, DollarSign, PlusCircle, MapPin,
     Percent, FileText, UserPlus, Users, FileSpreadsheet, Globe, Image,
-    TrendingUp, AlertCircle, Settings, ChevronDown, ChevronRight, LogOut, CreditCard, ShieldAlert, Mail
+    TrendingUp, AlertCircle, Settings, ChevronDown, ChevronRight, LogOut, CreditCard, ShieldAlert, Mail, Bot
 } from 'lucide-react';
 
 const AdminSidebar = ({ isSidebarOpen, logout }) => {
@@ -53,7 +53,8 @@ const AdminSidebar = ({ isSidebarOpen, logout }) => {
         {
             category: 'Manage Enquiries',
             items: [
-                { name: 'All Enquiries', path: '/admin/enquiries', icon: <FileText size={16} /> }
+                { name: 'All Enquiries', path: '/admin/enquiries', icon: <FileText size={16} /> },
+                { name: 'AI Leads', path: '/admin/ai-leads', icon: <Bot size={16} /> }
             ]
         },
         {

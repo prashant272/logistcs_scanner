@@ -670,6 +670,22 @@ const VendorAIChatTab = ({ isCompact = false }) => {
     const [isListening, setIsListening] = useState(false);
     const [copiedIdx, setCopiedIdx] = useState(null);
     const [isKnowledgeMode, setIsKnowledgeMode] = useState(false);
+    const [guestLeadSaved, setGuestLeadSaved] = useState(() => {
+        try {
+            return sessionStorage.getItem('aiGuestLeadSaved') === 'true';
+        } catch {
+            return false;
+        }
+    });
+    const [showLeadGate, setShowLeadGate] = useState(false);
+    const [pendingGuestQuery, setPendingGuestQuery] = useState('');
+    const [leadForm, setLeadForm] = useState({
+        name: '',
+        phone: '',
+        email: '',
+        businessType: 'Exporter'
+    });
+    const [savingLead, setSavingLead] = useState(false);
     const messagesEndRef = useRef(null);
     const recognitionRef = useRef(null);
 
@@ -1090,9 +1106,16 @@ const VendorAIChatTab = ({ isCompact = false }) => {
         }
     };
 
-    const handleSend = async (queryText) => {
+    const handleSend = async (queryText, bypassLeadGate = false) => {
         const text = (queryText || input).trim();
         if (!text || loading) return;
+
+        if (!user && !guestLeadSaved && !bypassLeadGate) {
+            setPendingGuestQuery(text);
+            setShowLeadGate(true);
+            setInput('');
+            return;
+        }
 
         if (text === '__LOGISTICS_KNOWLEDGE__') {
             setIsKnowledgeMode(true);
@@ -1254,7 +1277,97 @@ const VendorAIChatTab = ({ isCompact = false }) => {
             {/* Chat Body */}
             <div className={`flex-1 overflow-y-auto overflow-x-hidden ${isCompact ? 'p-4 space-y-4' : 'p-6 space-y-6'} bg-slate-50/60 text-slate-900`}>
                 {/* Initial View: 4 Quick Prompt Cards */}
-                {messages.length === 0 && (
+                {showLeadGate && !user && (
+                    <div className="max-w-md mx-auto bg-white rounded-2xl border-2 border-blue-200 shadow-lg p-5 space-y-4">
+                        <div>
+                            <h4 className="font-black text-slate-900 text-sm">Quick Details Before We Start</h4>
+                            <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                                Please share your contact details to get personalized freight &amp; logistics assistance.
+                            </p>
+                        </div>
+                        <form
+                            onSubmit={async (e) => {
+                                e.preventDefault();
+                                if (!leadForm.name.trim() || !leadForm.phone.trim() || !leadForm.email.trim()) return;
+                                try {
+                                    setSavingLead(true);
+                                    await api.post('/chatbot/lead', {
+                                        ...leadForm,
+                                        query: pendingGuestQuery
+                                    });
+                                    try {
+                                        sessionStorage.setItem('aiGuestLeadSaved', 'true');
+                                    } catch {}
+                                    setGuestLeadSaved(true);
+                                    setShowLeadGate(false);
+                                    const qToRun = pendingGuestQuery;
+                                    setPendingGuestQuery('');
+                                    if (qToRun) {
+                                        handleSend(qToRun, true);
+                                    }
+                                } catch (err) {
+                                    console.error('Failed to save AI lead:', err);
+                                } finally {
+                                    setSavingLead(false);
+                                }
+                            }}
+                            className="space-y-3"
+                        >
+                            <input
+                                type="text"
+                                required
+                                placeholder="Your Name *"
+                                value={leadForm.name}
+                                onChange={(e) => setLeadForm(prev => ({ ...prev, name: e.target.value }))}
+                                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:border-[#0066FF]"
+                            />
+                            <input
+                                type="tel"
+                                required
+                                placeholder="Mobile Number *"
+                                value={leadForm.phone}
+                                onChange={(e) => setLeadForm(prev => ({ ...prev, phone: e.target.value }))}
+                                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:border-[#0066FF]"
+                            />
+                            <input
+                                type="email"
+                                required
+                                placeholder="Email Address *"
+                                value={leadForm.email}
+                                onChange={(e) => setLeadForm(prev => ({ ...prev, email: e.target.value }))}
+                                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:border-[#0066FF]"
+                            />
+                            <select
+                                value={leadForm.businessType}
+                                onChange={(e) => setLeadForm(prev => ({ ...prev, businessType: e.target.value }))}
+                                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:border-[#0066FF]"
+                            >
+                                <option value="Exporter">Exporter</option>
+                                <option value="Importer">Importer</option>
+                                <option value="Both">Both (Exporter &amp; Importer)</option>
+                                <option value="Other">Other</option>
+                            </select>
+                            <div className="flex items-center justify-end gap-2 pt-1">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowLeadGate(false)}
+                                    className="px-3.5 py-2 text-xs font-bold text-slate-500 hover:text-slate-700 cursor-pointer"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={savingLead}
+                                    className="px-5 py-2 bg-[#0066FF] hover:bg-blue-700 text-white text-xs font-black rounded-xl shadow-sm disabled:opacity-50 cursor-pointer"
+                                >
+                                    {savingLead ? 'Starting...' : 'Continue'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                )}
+
+                {!showLeadGate && messages.length === 0 && (
                     <div className={`max-w-4xl mx-auto ${isCompact ? 'py-2 space-y-4' : 'py-6 space-y-6'}`}>
                         <div className="text-center space-y-2">
                             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold shadow-2xs">

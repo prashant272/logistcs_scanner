@@ -2043,3 +2043,37 @@ Answer the user's logistics-related question clearly, accurately, and practicall
         });
     }
 };
+
+// Save Public AI Lead
+exports.saveAiLead = async (req, res) => {
+    try {
+        const AiLead = require('../models/AiLead');
+        const { name, phone, email, businessType, query } = req.body;
+        if (!name || !phone || !email) {
+            return res.status(400).json({ success: false, message: 'Name, Mobile No, and Email are required.' });
+        }
+        const lead = await AiLead.create({
+            name: String(name).trim(),
+            phone: String(phone).trim(),
+            email: String(email).trim().toLowerCase(),
+            businessType: businessType || 'Exporter',
+            query: query || ''
+        });
+        return res.status(201).json({ success: true, lead });
+    } catch (error) {
+        console.error('Save AI Lead Error:', error);
+        return res.status(500).json({ success: false, message: 'Failed to save AI lead', error: error.message });
+    }
+};
+
+// Get All AI Leads (Admin)
+exports.getAiLeads = async (req, res) => {
+    try {
+        const AiLead = require('../models/AiLead');
+        const leads = await AiLead.find().sort({ createdAt: -1 }).limit(500).lean();
+        return res.json({ success: true, leads });
+    } catch (error) {
+        console.error('Get AI Leads Error:', error);
+        return res.status(500).json({ success: false, message: 'Failed to fetch AI leads', error: error.message });
+    }
+};
