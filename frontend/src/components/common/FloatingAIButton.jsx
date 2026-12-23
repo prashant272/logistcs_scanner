@@ -111,7 +111,7 @@ const FloatingAIButton = () => {
         <>
             {/* Public Side Chat Box (Drawer) */}
             {isDrawerOpen && (
-                <div className="fixed bottom-24 right-4 sm:right-8 z-50 w-[92vw] sm:w-[440px] h-[580px] max-h-[80vh] bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-200">
+                <div className="fixed bottom-6 right-4 sm:right-8 z-[70] w-[92vw] sm:w-[440px] h-[580px] max-h-[82vh] bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-200">
                     <div className="flex items-center justify-between px-4 py-2.5 bg-gradient-to-r from-[#0B1E43] to-[#0066FF] text-white shrink-0">
                         <div className="flex items-center gap-2">
                             <Bot size={18} />
@@ -140,7 +140,8 @@ const FloatingAIButton = () => {
                 </div>
             )}
 
-            {/* Floating AI Button + 10s Greeting Bubble */}
+            {/* Floating AI Button + 10s Greeting Bubble (hidden while drawer is open so it never overlaps Send button) */}
+            {!isDrawerOpen && (
             <div className="fixed bottom-[102px] right-8 z-50 flex items-center gap-3">
                 {showGreeting && !dismissed && !isDrawerOpen && (
                     <div
@@ -190,6 +191,7 @@ const FloatingAIButton = () => {
                     )}
                 </button>
             </div>
+            )}
         </>
     );
 };

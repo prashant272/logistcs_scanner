@@ -1252,7 +1252,7 @@ const VendorAIChatTab = ({ isCompact = false }) => {
             </div>
 
             {/* Chat Body */}
-            <div className={`flex-1 overflow-y-auto ${isCompact ? 'p-4 space-y-4' : 'p-6 space-y-6'} bg-slate-50/60 text-slate-900`}>
+            <div className={`flex-1 overflow-y-auto overflow-x-hidden ${isCompact ? 'p-4 space-y-4' : 'p-6 space-y-6'} bg-slate-50/60 text-slate-900`}>
                 {/* Initial View: 4 Quick Prompt Cards */}
                 {messages.length === 0 && (
                     <div className={`max-w-4xl mx-auto ${isCompact ? 'py-2 space-y-4' : 'py-6 space-y-6'}`}>
@@ -1394,7 +1394,7 @@ const VendorAIChatTab = ({ isCompact = false }) => {
                                             <span>Broadcast to All Forwarders</span>
                                         </button>
                                     </div>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div className={`grid ${isCompact ? 'grid-cols-1 gap-3' : 'grid-cols-1 sm:grid-cols-2 gap-3'}`}>
                                         {m.rates.map((r, rIdx) => (
                                             <div
                                                 key={r._id || rIdx}
@@ -1464,7 +1464,7 @@ const VendorAIChatTab = ({ isCompact = false }) => {
                                         </div>
                                     </div>
 
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div className={`grid ${isCompact ? 'grid-cols-1 gap-3' : 'grid-cols-1 sm:grid-cols-2 gap-3'}`}>
                                         {m.vendors.map((v, vIdx) => {
                                             // Mutual exclusivity: if isRecommended, show Recommended badge; else if verified, show Verified Vendor badge
                                             const isRec = Boolean(v.isRecommended);

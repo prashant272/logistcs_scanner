@@ -1174,7 +1174,7 @@ exports.handleChatbotQuery = async (req, res) => {
         // -------------------------------------------------------------------------
         // STATE 3: BROADCAST CONFIRMATION / SPECIFIC VENDOR SELECTION
         // -------------------------------------------------------------------------
-        if (enquiryState.active && enquiryState.step === 'BROADCAST_CONFIRMATION') {
+        if (enquiryState.active && (enquiryState.step === 'BROADCAST_CONFIRMATION' || enquiryState.step === 'ASK_GUEST_CONTACT')) {
             const isAffirmative = /^(yes|haan|ha|broadcast|all|bhejo|send|proceed|confirm|1|2)/i.test(q);
             const isNegative = /^(no|nahi|na|cancel|don't|stop)/i.test(q);
 
@@ -1188,7 +1188,7 @@ exports.handleChatbotQuery = async (req, res) => {
                 return res.json({ success: true, reply: botReply, context: newContext });
             }
 
-            if (isAffirmative || selectedNumber) {
+            if (enquiryState.step === 'ASK_GUEST_CONTACT' || isAffirmative || selectedNumber) {
                 // If user selected "1" or typed broadcast / yes -> Broadcast to ALL matching forwarders (targetVendorId = null)
                 // If user selected option 2 or higher -> send to specific numbered vendor
                 let targetVendorId = null;
@@ -1213,12 +1213,49 @@ exports.handleChatbotQuery = async (req, res) => {
                 // Create Enquiry in Database
                 try {
                     const isBroadcast = !targetVendorId;
+
+                    // If guest user hasn't provided contact details yet, ask for Name, Email, Mobile No first
+                    const existingName = loggedInUserDoc ? (loggedInUserDoc.name || loggedInUserDoc.company) : (clientUserData?.name || enquiryState.data.guestName);
+                    const existingEmail = loggedInUserDoc ? loggedInUserDoc.email : (clientUserData?.email || enquiryState.data.guestEmail);
+                    const existingPhone = loggedInUserDoc ? loggedInUserDoc.phone : (clientUserData?.phone || enquiryState.data.guestPhone);
+
+                    if (!existingName || !existingEmail || !existingPhone) {
+                        if (enquiryState.step === 'ASK_GUEST_CONTACT') {
+                            const emailMatch = message.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+                            const phoneMatch = message.match(/(?:\+?\d[\d\s-]{7,15}\d)/);
+                            const cleanedName = message
+                                .replace(emailMatch ? emailMatch[0] : '', '')
+                                .replace(phoneMatch ? phoneMatch[0] : '', '')
+                                .replace(/[,|]+/g, ' ')
+                                .trim();
+
+                            if (emailMatch) enquiryState.data.guestEmail = emailMatch[0].trim();
+                            if (phoneMatch) enquiryState.data.guestPhone = phoneMatch[0].replace(/\s+/g, '').trim();
+                            if (cleanedName) enquiryState.data.guestName = cleanedName;
+                        }
+
+                        if (!enquiryState.data.guestName || !enquiryState.data.guestEmail || !enquiryState.data.guestPhone) {
+                            enquiryState.step = 'ASK_GUEST_CONTACT';
+                            newContext.enquiryState = enquiryState;
+                            return res.json({
+                                success: true,
+                                reply: `📋 **Contact Details Required**\n\nPlease enter your **Name, Email, and Mobile Number** (e.g. *Rahul Sharma, rahul@company.com, 9876543210*) to proceed with your enquiry:`,
+                                context: newContext
+                            });
+                        }
+                    }
+
+                    // Check if Admin has enabled STOP ENQUIRIES (MANUAL)
+                    const Setting = require('../models/Setting');
+                    const stopEnqSetting = await Setting.findOne({ key: 'holdEnquiriesForManualBroadcast' }).lean();
+                    const isManualStopOn = stopEnqSetting ? Boolean(stopEnqSetting.value) : true;
+
                     const enquiryPayload = {
                         client: loggedInUserDoc ? loggedInUserDoc._id : null,
-                        guestName: loggedInUserDoc ? (loggedInUserDoc.name || loggedInUserDoc.company || '') : (clientUserData?.name || ''),
-                        guestEmail: loggedInUserDoc ? (loggedInUserDoc.email || '') : (clientUserData?.email || ''),
-                        guestPhone: loggedInUserDoc ? (loggedInUserDoc.phone || '') : (clientUserData?.phone || ''),
-                        guestCompany: loggedInUserDoc ? (loggedInUserDoc.company || '') : (clientUserData?.company || ''),
+                        guestName: loggedInUserDoc ? (loggedInUserDoc.name || loggedInUserDoc.company || '') : (enquiryState.data.guestName || clientUserData?.name || ''),
+                        guestEmail: loggedInUserDoc ? (loggedInUserDoc.email || '') : (enquiryState.data.guestEmail || clientUserData?.email || ''),
+                        guestPhone: loggedInUserDoc ? (loggedInUserDoc.phone || '') : (enquiryState.data.guestPhone || clientUserData?.phone || ''),
+                        guestCompany: loggedInUserDoc ? (loggedInUserDoc.company || '') : (enquiryState.data.guestName || clientUserData?.company || ''),
                         fromLocation: `${enquiryState.data.originPort || enquiryState.data.originCountry}`,
                         toLocation: `${enquiryState.data.destinationPort || enquiryState.data.destinationCountry}`,
                         type: enquiryState.data.mode || 'sea',
@@ -1227,8 +1264,9 @@ exports.handleChatbotQuery = async (req, res) => {
                         weightRange: enquiryState.data.weight || 'As discussed',
                         message: `Conversational AI Enquiry | Route: ${enquiryState.data.originPort || enquiryState.data.originCountry} → ${enquiryState.data.destinationPort || enquiryState.data.destinationCountry} | Load: ${enquiryState.data.weight || 'Standard'}`,
                         vendor: targetVendorId || null,
-                        isDirect: Boolean(targetVendorId),
-                        broadcastNow: isBroadcast,
+                        isDirect: !targetVendorId,
+                        broadcastNow: isBroadcast && !isManualStopOn,
+                        isBroadcasted: isBroadcast ? !isManualStopOn : false,
                         status: 'Pending',
                         source: 'web'
                     };
@@ -1243,6 +1281,8 @@ exports.handleChatbotQuery = async (req, res) => {
                         ].filter(Boolean).join('\n');
 
                         botReply = `🎉 **Enquiry Successfully Submitted!**\n\n• **Vendor:** **${targetVendorName}**\n${contactDetails ? `${contactDetails}\n` : ''}• **Route:** ${enquiryState.data.originPort || enquiryState.data.originCountry} → ${enquiryState.data.destinationPort || enquiryState.data.destinationCountry}\n• **Cargo Load:** ${enquiryState.data.weight || 'Standard'}\n\nThe vendor has been notified and will review your cargo specs to provide customized rates shortly.`;
+                    } else if (isManualStopOn) {
+                        botReply = `✅ **Enquiry Submitted!**\n\n• **Route:** ${enquiryState.data.originPort || enquiryState.data.originCountry} → ${enquiryState.data.destinationPort || enquiryState.data.destinationCountry}\n• **Cargo Mode:** ${(enquiryState.data.mode || 'sea').toUpperCase()} Freight\n• **Cargo Load:** ${enquiryState.data.weight || 'Standard'}\n\nYour enquiry has been saved and is pending admin review before broadcast.`;
                     } else {
                         // Broadcast enquiry to all matching vendors
                         await triggerVendorBroadcast(newEnquiry._id);
