@@ -1,3 +1,4 @@
+'use client';
 import React from 'react';
 import { Eye, Calendar, ShieldCheck, Mail, Phone, MapPin, Building, Info } from 'lucide-react';
 import useSEO from '../../hooks/useSEO';

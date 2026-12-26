@@ -1,3 +1,4 @@
+'use client';
 import React from 'react';
 import { Check } from 'lucide-react';
 import GetInTouch from '../../components/common/GetInTouch';
