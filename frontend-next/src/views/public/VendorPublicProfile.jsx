@@ -7,8 +7,9 @@ import {
     MapPin, Building2, ShieldCheck, Mail, Phone, Globe, Calendar, User,
     MessageSquare, Send, X, Lock, CheckCircle2, Star, Share2, Info, AlertTriangle, AlertCircle, Crown,
     Briefcase, Users, Globe2, Network, Clock, Timer, Check, Ship, Plane, Truck, Warehouse, Package, 
-    Bookmark, Flag, HelpCircle, FileText, Facebook, Twitter, Linkedin, Instagram, ClipboardList
+    Bookmark, Flag, HelpCircle, FileText, ClipboardList
 } from 'lucide-react';
+import { FaFacebookF as Facebook, FaTwitter as Twitter, FaLinkedinIn as Linkedin, FaInstagram as Instagram } from 'react-icons/fa';
 import { useAuth } from '../../context/AuthContext';
 import useSEO from '../../hooks/useSEO';
 import ReactCountryFlag from "react-country-flag";
