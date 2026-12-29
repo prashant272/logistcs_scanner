@@ -30,6 +30,11 @@ export const metadata = {
       'Instant freight quotes, verified logistics partners, and AI-powered shipping assistance.',
     type: 'website',
   },
+  icons: {
+    icon: '/logo.png',
+    shortcut: '/logo.png',
+    apple: '/logo.png',
+  },
 };
 
 export default function RootLayout({ children }) {
