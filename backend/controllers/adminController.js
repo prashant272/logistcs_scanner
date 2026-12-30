@@ -946,7 +946,7 @@ exports.updateVendorEnquiryLimit = async (req, res) => {
             return res.status(404).json({ message: 'Vendor not found' });
         }
 
-        vendor.topupEnquiryLimit = Number(limit);
+        vendor.customEnquiryLimit = Number(limit);
 
         // If admin updates the limit manually, we should ensure it doesn't instantly expire.
         // Sync it with the main plan's end date, or if they don't have one, just clear the topup expiry
