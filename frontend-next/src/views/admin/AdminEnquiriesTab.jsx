@@ -469,9 +469,21 @@ const AdminEnquiriesTab = () => {
                                                         {/* Broadcast Status */}
                                                         <div className="mt-3">
                                                             {enq.isBroadcasted ? (
-                                                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-1 rounded-md border border-emerald-100">
-                                                                    <CheckCircle size={10} /> Broadcasted
-                                                                </span>
+                                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-1 rounded-md border border-emerald-100">
+                                                                        <CheckCircle size={10} /> Broadcasted
+                                                                    </span>
+                                                                    {(enq.isRebroadcast || enq.rebroadcastAt || enq.isRebroadcasted) && (
+                                                                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-1 rounded-md border border-purple-200">
+                                                                            Re-Broadcasted
+                                                                            {enq.originalCreatedAt && (
+                                                                                <span className="text-purple-500 font-semibold">
+                                                                                    (Orig: {new Date(enq.originalCreatedAt).toLocaleDateString('en-IN')})
+                                                                                </span>
+                                                                            )}
+                                                                        </span>
+                                                                    )}
+                                                                </div>
                                                             ) : enq.scheduledBroadcastTime ? (
                                                                 <span className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded-md border border-blue-100">
                                                                     <Clock size={10} /> Scheduled: {new Date(enq.scheduledBroadcastTime).toLocaleString()}
