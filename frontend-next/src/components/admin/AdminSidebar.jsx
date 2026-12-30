@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import {
     LayoutDashboard, User, Truck, DollarSign, PlusCircle, MapPin,
     Percent, FileText, UserPlus, Users, FileSpreadsheet, Globe, Image,
-    TrendingUp, AlertCircle, Settings, ChevronDown, ChevronRight, LogOut, CreditCard, ShieldAlert, Mail, Bot
+    TrendingUp, AlertCircle, Settings, ChevronDown, ChevronRight, LogOut, CreditCard, ShieldAlert, Mail, Bot, Briefcase
 } from 'lucide-react';
 
 const AdminSidebar = ({ isSidebarOpen, logout }) => {
@@ -56,7 +56,8 @@ const AdminSidebar = ({ isSidebarOpen, logout }) => {
             category: 'Manage Enquiries',
             items: [
                 { name: 'All Enquiries', path: '/admin/enquiries', icon: <FileText size={16} /> },
-                { name: 'AI Leads', path: '/admin/ai-leads', icon: <Bot size={16} /> }
+                { name: 'AI Leads', path: '/admin/ai-leads', icon: <Bot size={16} /> },
+                { name: 'Careers', path: '/admin/careers', icon: <Briefcase size={16} /> }
             ]
         },
         {

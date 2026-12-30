@@ -85,6 +85,9 @@ const Navbar = () => {
                             </Link>
                         </div>
                     </div>
+                    <Link href="/careers" className={linkClass}>
+                        Careers
+                    </Link>
                     <Link href="/contact" className={linkClass}>
                         Contact Us
                     </Link>
@@ -168,6 +171,12 @@ const Navbar = () => {
                             Track PTL Booking
                         </Link>
                     </div>
+                    <Link href="/careers"
+                        onClick={() => setIsMobileMenuOpen(false)}
+                        className="text-gray-800 hover:text-[#0091d5] text-base uppercase tracking-widest font-bold"
+                    >
+                        Careers
+                    </Link>
                     <Link href="/contact"
                         onClick={() => setIsMobileMenuOpen(false)}
                         className="text-gray-800 hover:text-[#0091d5] text-base uppercase tracking-widest font-bold"
