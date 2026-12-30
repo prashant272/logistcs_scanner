@@ -42,7 +42,15 @@ const maskPhone = (phone) => {
 
 const SearchResults = () => {
   const pathname = usePathname();
-  const state = location.state;
+  const [state, setState] = useState(null);
+  const [stateLoaded, setStateLoaded] = useState(false);
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem('searchResultsState');
+      if (saved) setState(JSON.parse(saved));
+    } catch {}
+    setStateLoaded(true);
+  }, []);
   const router = useRouter();
   const { user } = useAuth();
   const { createEnquiry } = useEnquiries();
@@ -73,13 +81,13 @@ const SearchResults = () => {
 
   // If no search state is passed, go back to dashboard or home page
   useEffect(() => {
-    if (!state) {
+    if (stateLoaded && !state) {
       const targetPath = user
         ? (user.role === 'customer' ? '/customer' : '/vendor')
         : '/';
-      router.push(targetPath, { replace: true });
+      router.push(targetPath);
     }
-  }, [state, router, user]);
+  }, [stateLoaded, state, router, user]);
 
   const searchPayload = state?.payload || {};
   const searchResults = state?.results || [];

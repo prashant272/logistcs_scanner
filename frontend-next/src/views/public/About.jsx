@@ -160,6 +160,78 @@ const About = () => {
                 </div>
             </section>
 
+            {/* Founder's Message Section */}
+            <section className="py-12 border-t border-slate-100">
+                <div className="container mx-auto px-6 max-w-5xl">
+                    <div className="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-6 sm:p-10 space-y-6">
+                        {/* Header */}
+                        <div>
+                            <span className="inline-block px-3 py-1 rounded-full bg-[#0091d5]/10 text-[#0091d5] text-xs font-bold uppercase tracking-wider mb-2">
+                                Founder’s Message – LogisticsScanner
+                            </span>
+                            <h2 className="text-xl sm:text-2xl font-black text-black leading-snug">
+                                “Connecting Businesses. Simplifying Logistics. Empowering Global Trade.”
+                            </h2>
+                        </div>
+
+                        {/* Speech */}
+                        <div className="space-y-3 text-slate-700 text-sm leading-relaxed">
+                            <p className="font-bold text-slate-900">Namaskar everyone!</p>
+                            <p>
+                                I am <strong>Ashish Pandey</strong>, Founder of <strong>LogisticsScanner – The Global B2B Freight Platform</strong>.
+                            </p>
+                            <p>
+                                The idea behind LogisticsScanner started with a simple thought: Why should finding reliable logistics partners and competitive freight rates be so complicated?
+                            </p>
+                            <p>
+                                In today&apos;s global trade environment, importers, exporters, manufacturers and traders need reliable logistics solutions, transparent pricing and the right business connections. At the same time, logistics service providers need better opportunities to connect with genuine customers and grow their businesses.
+                            </p>
+                            <p className="font-semibold text-slate-900">
+                                We identified this gap and created LogisticsScanner.
+                            </p>
+                            <p>
+                                Our vision is to bring the logistics industry onto one unified digital platform, where businesses can discover logistics service providers, compare freight rates and connect with the right partners. Through LogisticsScanner, users can explore multiple logistics services, including Sea Freight – FCL and LCL, Air Freight, Land Transportation, Warehousing, Customs Clearance and Freight Forwarding.
+                            </p>
+                            <p>
+                                But LogisticsScanner is not just about comparing freight rates. It is about building a strong global logistics network where vendors, importers, exporters and businesses can connect, collaborate and create new opportunities. We are continuously working to expand our network, strengthen our partnerships and make logistics more accessible, efficient and digitally connected.
+                            </p>
+                            <div className="bg-slate-50 border-l-4 border-[#0091d5] p-4 rounded-r-xl">
+                                <p className="text-xs font-bold uppercase tracking-wider text-[#0091d5] mb-1">Our Mission</p>
+                                <p className="font-semibold text-slate-900">
+                                    To simplify global logistics, create business opportunities and connect the world through one platform.
+                                </p>
+                            </div>
+                            <p>
+                                I would like to thank our partners, vendors, customers and our entire team for believing in our vision and being part of this journey. This is just the beginning. Together, we are working towards a smarter, more connected future for the logistics industry.
+                            </p>
+                            <p className="italic font-semibold text-slate-900">
+                                &ldquo;We are not just connecting shipments. We are connecting businesses, building relationships and creating opportunities across the globe.&rdquo;
+                            </p>
+                            <p className="font-bold text-[#0091d5]">
+                                Join LogisticsScanner. Connect Globally. Grow Together. Thank you!
+                            </p>
+                        </div>
+
+                        {/* Bottom Founder Signature with Photo */}
+                        <div className="pt-6 border-t border-slate-100 flex items-center gap-4">
+                            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border-2 border-[#0091d5]/25 shadow-sm bg-slate-50 shrink-0">
+                                <img
+                                    src="/founder-ashish-pandey.jpg"
+                                    alt="Ashish Pandey - Founder & Director, LogisticsScanner"
+                                    className="w-full h-full object-cover object-top"
+                                />
+                            </div>
+                            <div>
+                                <h3 className="text-base sm:text-lg font-black text-black">Ashish Pandey</h3>
+                                <p className="text-xs sm:text-sm font-bold text-[#0091d5] uppercase tracking-wider">
+                                    Founder &amp; Director, LogisticsScanner
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
             {/* Why Logistics Scanner Section */}
             <section className="bg-slate-50 py-10 border-t border-slate-100">
                 <div className="container mx-auto px-6 max-w-6xl">

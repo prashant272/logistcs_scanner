@@ -339,44 +339,18 @@ const SearchPrice = ({ isDashboard = false }) => {
             } else if (isDashboard && (sessionStorage.getItem('adminRole') === 'admin' || sessionStorage.getItem('adminRole') === 'RM')) {
                 targetPath = '/admin/search-results';
             }
-            router.push(targetPath, {
-                state: {
+            try {
+                sessionStorage.setItem('searchResultsState', JSON.stringify({
                     payload,
-                    results: data.matched ? data.results : [],
-                    searchQueryDetails: {
-                        origin,
-                        destination,
-                        activeTab,
-                        weight,
-                        height,
-                        width,
-                        length,
-                        unit,
-                        quantity,
-                        loadType,
-                        fclStandard,
-                        fclUnit,
-                        lclWeightRange,
-                        lclVolumeRange,
-                        vehicleType,
-                        landCountry,
-                        warehouseCountry,
-                        warehouseState,
-                        warehouseDistrict,
-                        warehouseCity,
-                        warehouseRateType,
-                        storageType,
-                        chaType,
-                        port,
-                        chaCargoType,
-                        airCategory,
-                        airAirline,
-                        handlingType,
-                        additionalServices,
-                        shipmentDate: date
-                    }
-                }
-            });
+                    results: data?.matched ? data.results : [],
+                    recommendedVendors: data?.recommendedVendors || [],
+                    allMatchedVendors: data?.allMatchedVendors || [],
+                    exactMatched: Boolean(data?.matched),
+                    isRfq: Boolean(data?.isRfq),
+                    message: data?.message,
+                }));
+            } catch {}
+            router.push(targetPath);
         } catch (err) {
             console.error('Search error:', err);
             setSearching(false);
@@ -386,44 +360,18 @@ const SearchPrice = ({ isDashboard = false }) => {
             } else if (isDashboard && (sessionStorage.getItem('adminRole') === 'admin' || sessionStorage.getItem('adminRole') === 'RM')) {
                 targetPath = '/admin/search-results';
             }
-            router.push(targetPath, {
-                state: {
-                    payload,
+            try {
+                sessionStorage.setItem('searchResultsState', JSON.stringify({
+                    payload: {},
                     results: [],
-                    searchQueryDetails: {
-                        origin,
-                        destination,
-                        activeTab,
-                        weight,
-                        height,
-                        width,
-                        length,
-                        unit,
-                        quantity,
-                        loadType,
-                        fclStandard,
-                        fclUnit,
-                        lclWeightRange,
-                        lclVolumeRange,
-                        vehicleType,
-                        landCountry,
-                        warehouseCountry,
-                        warehouseState,
-                        warehouseDistrict,
-                        warehouseCity,
-                        warehouseRateType,
-                        storageType,
-                        chaType,
-                        port,
-                        chaCargoType,
-                        airCategory,
-                        airAirline,
-                        handlingType,
-                        additionalServices,
-                        shipmentDate: date
-                    }
-                }
-            });
+                    recommendedVendors: [],
+                    allMatchedVendors: [],
+                    exactMatched: false,
+                    isRfq: false,
+                    message: 'Search failed',
+                }));
+            } catch {}
+            router.push(targetPath);
         }
     };
 
