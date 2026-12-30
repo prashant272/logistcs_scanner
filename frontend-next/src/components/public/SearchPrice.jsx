@@ -342,6 +342,7 @@ const SearchPrice = ({ isDashboard = false }) => {
             try {
                 sessionStorage.setItem('searchResultsState', JSON.stringify({
                     payload,
+                    searchQueryDetails: { ...payload, shipmentDate: date },
                     results: data?.matched ? data.results : [],
                     recommendedVendors: data?.recommendedVendors || [],
                     allMatchedVendors: data?.allMatchedVendors || [],
