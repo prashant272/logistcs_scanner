@@ -1,6 +1,6 @@
 'use client';
 import React, { useEffect, useState, useCallback } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import {
   Check, X, Phone, Mail, User, Info, Search, MapPin,
   Building2, Ship, Plane, Truck, Warehouse, Package,
@@ -87,20 +87,21 @@ const VendorEnquiriesTab = ({ title, type }) => {
   const [crmAddedIds, setCrmAddedIds] = useState(new Set());
   const [addingToCrm, setAddingToCrm] = useState(false);
 
+  const searchParams = useSearchParams();
   // Status filter from URL or default to 'all'
   const [statusFilter, setStatusFilter] = useState(() => {
-    return new URLSearchParams(location.search).get('filter') || 'all';
+    return searchParams?.get('filter') || 'all';
   });
 
   // Mode filter
   const [modeFilter, setModeFilter] = useState('all');
 
   useEffect(() => {
-    const filter = new URLSearchParams(location.search).get('filter');
-    if (filter && filter !== statusFilter) {
+    const filter = searchParams?.get('filter') || 'all';
+    if (filter !== statusFilter) {
       setStatusFilter(filter);
     }
-  }, [location.search]);
+  }, [searchParams]);
 
   // State for Quote modal/prompt
   const [activeQuoteId, setActiveQuoteId] = useState(null);

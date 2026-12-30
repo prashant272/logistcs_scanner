@@ -296,22 +296,27 @@ exports.getVendorHistory = async (req, res) => {
         }
 
         const enquiries = await Enquiry.find({
-            'responses': { $elemMatch: { vendor: req.params.id, status: { $in: ['Accepted', 'Quoted'] } } }
-        }).select('fromLocation toLocation type createdAt responses isDirect').sort({ createdAt: -1 });
+            $or: [
+                { 'responses': { $elemMatch: { vendor: req.params.id, status: { $in: ['Accepted', 'Quoted'] } } } },
+                { vendor: req.params.id, status: { $in: ['Accepted', 'Quoted'] } }
+            ]
+        }).select('fromLocation toLocation type createdAt updatedAt responses isDirect isB2B client status').populate('client', 'role').sort({ createdAt: -1 });
 
         let history = [];
         enquiries.forEach(e => {
             const response = e.responses.find(r => r.vendor && r.vendor.toString() === req.params.id);
-            if (response && ['Accepted', 'Quoted'].includes(response.status)) {
+            const isDirectAccepted = e.vendor && e.vendor.toString() === req.params.id && ['Accepted', 'Quoted'].includes(e.status);
+            if ((response && ['Accepted', 'Quoted'].includes(response.status)) || isDirectAccepted) {
                 history.push({
                     enquiryId: e._id,
                     fromLocation: e.fromLocation,
                     toLocation: e.toLocation,
                     type: e.type,
                     isDirect: e.isDirect,
+                    isB2B: Boolean(e.isB2B || (e.client && e.client.role === 'vendor')),
                     enquiryCreated: e.createdAt,
-                    acceptedAt: response.createdAt,
-                    status: response.status
+                    acceptedAt: response ? response.createdAt : (e.updatedAt || e.createdAt),
+                    status: response ? response.status : e.status
                 });
             }
         });

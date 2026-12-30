@@ -556,8 +556,9 @@ exports.getVendorEnquiries = async (req, res) => {
         }
 
         // Apply Status Filter
-        if (req.query.status && req.query.status !== 'all') {
-            const statusFilter = req.query.status;
+        const rawStatusFilter = req.query.status || req.query.filter;
+        if (rawStatusFilter && rawStatusFilter !== 'all') {
+            const statusFilter = rawStatusFilter;
             if (type === 'my' || isAdmin) {
                 if (statusFilter === 'accepted') {
                     query.status = 'Accepted';
@@ -566,7 +567,12 @@ exports.getVendorEnquiries = async (req, res) => {
                 }
             } else if (type === 'direct' || type === 'b2b') {
                 if (statusFilter === 'accepted') {
-                    query.responses = { $elemMatch: { vendor: req.user.id, status: 'Accepted' } };
+                    const elemMatch = { vendor: req.user.id, status: 'Accepted' };
+                    if (req.query.filter && req.query.filter !== 'all' && query.createdAt) {
+                        elemMatch.createdAt = query.createdAt;
+                        delete query.createdAt;
+                    }
+                    query.responses = { $elemMatch: elemMatch };
                 } else if (statusFilter === 'not_accepted') {
                     query.responses = { $not: { $elemMatch: { vendor: req.user.id, status: 'Accepted' } } };
                 }
@@ -667,7 +673,9 @@ exports.getVendorEnquiries = async (req, res) => {
         let isLimitReached = false;
         if (!isAdmin && currentUser) {
             let inquiryLimit = 5;
-            if (hasActivePlan && currentUser.activePlan && currentUser.activePlan.inquiryLimit) {
+            if (currentUser.customEnquiryLimit || currentUser.inquiryLimit) {
+                inquiryLimit = currentUser.customEnquiryLimit || currentUser.inquiryLimit;
+            } else if (hasActivePlan && currentUser.activePlan && currentUser.activePlan.inquiryLimit) {
                 inquiryLimit = currentUser.activePlan.inquiryLimit;
             }
 
@@ -764,7 +772,9 @@ exports.updateEnquiryStatus = async (req, res) => {
             const isPaidPlan = hasActivePlan && vendorUser.activePlan.price > 0;
 
             let inquiryLimit = 5;
-            if (hasActivePlan && vendorUser.activePlan && vendorUser.activePlan.inquiryLimit) {
+            if (vendorUser.customEnquiryLimit || vendorUser.inquiryLimit) {
+                inquiryLimit = vendorUser.customEnquiryLimit || vendorUser.inquiryLimit;
+            } else if (hasActivePlan && vendorUser.activePlan && vendorUser.activePlan.inquiryLimit) {
                 inquiryLimit = vendorUser.activePlan.inquiryLimit;
             }
 
@@ -1058,7 +1068,7 @@ exports.getVendorStats = async (req, res) => {
                         const isPaid = hasActivePlan && currentUser.activePlan && currentUser.activePlan.price > 0 && (!currentUser.activePlan.name || currentUser.activePlan.name.toLowerCase() !== 'vendor lite');
                         const paidOnlyCondition = !isPaid ? { paidVendorOnly: { $ne: true } } : {};
 
-                        query = { isDirect: true, client: { $ne: new mongoose.Types.ObjectId(req.user.id) }, isBroadcasted: true, ...paidOnlyCondition };
+                        query = { isDirect: true, client: { $nin: vendorIdsForB2b, $ne: new mongoose.Types.ObjectId(req.user.id) }, isPremiumCustomerLead: { $ne: true }, isBroadcasted: true, ...paidOnlyCondition };
                     }
                 }
             } else {

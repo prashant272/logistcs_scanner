@@ -472,14 +472,6 @@ const VendorDashboardMain = () => {
                         <div className="absolute top-0 right-0 -mr-16 -mt-16 w-48 h-48 bg-gradient-to-br from-[#0066FF]/20 to-purple-500/20 rounded-full blur-3xl"></div>
                         <div className="absolute bottom-0 left-0 -ml-16 -mb-16 w-48 h-48 bg-gradient-to-tr from-cyan-400/20 to-[#0066FF]/20 rounded-full blur-3xl"></div>
 
-                        {/* Close Button */}
-                        <button 
-                            onClick={() => setShowUpdateModal(false)}
-                            className="absolute top-4 right-4 text-slate-400 hover:text-slate-700 bg-slate-50 hover:bg-slate-100 p-2 rounded-full transition-all z-10"
-                        >
-                            <X size={18} />
-                        </button>
-
                         <div className="p-8 relative z-10 text-center">
                             {/* Floating Icon */}
                             <div className="mx-auto w-16 h-16 bg-gradient-to-br from-[#0066FF] to-cyan-500 rounded-2xl flex items-center justify-center shadow-lg shadow-[#0066FF]/30 mb-6 relative">
