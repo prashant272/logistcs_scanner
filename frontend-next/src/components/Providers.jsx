@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from '@/context/AuthContext';
 import { SocketProvider } from '@/context/SocketContext';
@@ -13,6 +13,23 @@ import WhatsAppButton from '@/components/common/WhatsAppButton';
 import PublicShell from '@/components/PublicShell';
 
 export default function Providers({ children }) {
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (!localStorage.getItem('migrated_next_v1')) {
+      localStorage.setItem('migrated_next_v1', '1');
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then((regs) => {
+          regs.forEach((r) => r.unregister());
+        });
+      }
+      if ('caches' in window) {
+        caches.keys().then((names) => {
+          names.forEach((n) => caches.delete(n));
+        });
+      }
+    }
+  }, []);
+
   return (
     <AuthProvider>
       <SocketProvider>
