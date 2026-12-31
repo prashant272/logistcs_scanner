@@ -688,7 +688,7 @@ const VendorManagement = () => {
 
   const handleUpdateLimit = async (vendorId, limit) => {
     // Optimistic UI Update for instant feedback
-    setVendors(prev => prev.map(v => v._id === vendorId ? { ...v, topupEnquiryLimit: Number(limit) } : v));
+    setVendors(prev => prev.map(v => v._id === vendorId ? { ...v, customEnquiryLimit: Number(limit) } : v));
     setUpdatingLimitId(vendorId);
 
     try {
@@ -1022,7 +1022,7 @@ const VendorManagement = () => {
                   const planActive = isPlanActive(vendor);
                   const isPaidPlan = isAnyActivePaidPlan(vendor);
                   const baseLimit = (planActive ? vendor.activePlan?.inquiryLimit : null) || 5;
-                  const totalLimit = baseLimit + (vendor.topupEnquiryLimit || 0);
+                  const totalLimit = vendor.customEnquiryLimit || (baseLimit + (vendor.topupEnquiryLimit || 0));
 
                   return (
                     <tr
@@ -1175,9 +1175,7 @@ const VendorManagement = () => {
                             onBlur={(e) => {
                               const newVal = parseInt(e.target.value);
                               if (newVal !== totalLimit && !isNaN(newVal)) {
-                                // Calculate extra needed to reach the new total
-                                const newExtra = newVal - baseLimit;
-                                handleUpdateLimit(vendor._id, newExtra);
+                                handleUpdateLimit(vendor._id, newVal);
                               }
                             }}
                             onKeyDown={(e) => {
