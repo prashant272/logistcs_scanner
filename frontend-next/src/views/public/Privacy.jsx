@@ -11,7 +11,7 @@ const Privacy = () => {
     });
 
     return (
-        <div className="bg-slate-50 min-h-screen pt-28 pb-20 font-sans text-slate-900">
+        <div className="bg-slate-50 min-h-screen pt-10 pb-20 font-sans text-slate-900">
             <div className="container mx-auto px-6 max-w-4xl">
                 {/* Header */}
                 <div className="text-center mb-16 space-y-4">

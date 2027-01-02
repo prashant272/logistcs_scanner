@@ -122,7 +122,7 @@ const VendorNetwork = () => {
     };
 
     return (
-        <div className="bg-slate-50 min-h-screen pt-32 pb-20 font-sans">
+        <div className="bg-slate-50 min-h-screen pt-10 pb-20 font-sans">
 
             <div className="container mx-auto px-6 max-w-5xl">
 

@@ -132,7 +132,7 @@ const Login = () => {
     };
 
     return (
-        <div className="w-full min-h-screen bg-[#f8f9fa] flex items-center justify-center pt-28 pb-16 px-4 sm:px-6 lg:px-8 font-sans">
+        <div className="w-full min-h-screen bg-[#f8f9fa] flex items-center justify-center pt-10 pb-16 px-4 sm:px-6 lg:px-8 font-sans">
             <div className="max-w-6xl w-full bg-white rounded-3xl shadow-[0_20px_50px_-12px_rgba(0,0,0,0.1)] flex flex-col md:flex-row overflow-hidden border border-gray-100 min-h-[600px]">
                 
                 {/* Left Column: Brand & Visuals */}

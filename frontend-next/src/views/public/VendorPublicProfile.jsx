@@ -269,7 +269,7 @@ const VendorPublicProfile = () => {
 
     if (isBlocked) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-slate-50 pt-28 pb-16 px-4">
+            <div className="min-h-screen flex items-center justify-center bg-slate-50 pt-10 pb-16 px-4">
                 <div className="bg-white w-full max-w-md rounded-3xl shadow-xl border border-slate-100 p-8 text-center relative overflow-hidden">
                     <div className="absolute top-0 left-0 right-0 h-2 bg-red-500"></div>
                     <div className="mx-auto w-16 h-16 bg-red-50 text-red-500 rounded-full flex items-center justify-center mb-6">
@@ -297,7 +297,7 @@ const VendorPublicProfile = () => {
 
     if (error || !vendor) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-slate-50 pt-28">
+            <div className="min-h-screen flex items-center justify-center bg-slate-50 pt-10">
                 <div className="text-center p-8 bg-white rounded-3xl shadow-md max-w-md border border-slate-100">
                     <AlertCircle className="text-red-500 mx-auto mb-4" size={48} />
                     <h3 className="text-xl font-bold text-slate-800 mb-2">Error Loading Profile</h3>
@@ -333,7 +333,7 @@ const VendorPublicProfile = () => {
     const metaDesc = `${vendorName} is a verified freight forwarding and logistics company in ${country} offering Sea Freight, Air Freight, Warehousing, Customs Clearance, Land Transport and global logistics solutions. Compare freight rates and connect directly through Logistics Scanner.`;
 
     return (
-        <div className="bg-[#F8FAFC] min-h-screen pt-28 pb-16 font-sans text-slate-800">
+        <div className="bg-[#F8FAFC] min-h-screen pt-10 pb-16 font-sans text-slate-800">
             {/* Dynamic SEO Tags (React 19+) */}
             <title>{`${vendorName} | Verified Freight Forwarder in ${country} | Logistics Scanner`}</title>
             <meta name="description" content={metaDesc} />

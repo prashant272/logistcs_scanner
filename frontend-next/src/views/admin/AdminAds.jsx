@@ -17,6 +17,7 @@ const AdminAds = () => {
         headline: '',
         description: '',
         imageUrl: '',
+        mobileImageUrl: '',
         features: '', // We will split by comma
         buttonText: 'View Offer',
         linkUrl: '',
@@ -56,7 +57,7 @@ const AdminAds = () => {
         });
     };
 
-    const handleImageUpload = async (e) => {
+    const handleImageUpload = async (e, field = 'imageUrl') => {
         const file = e.target.files[0];
         if (!file) return;
 
@@ -75,7 +76,7 @@ const AdminAds = () => {
             
             const uploadedUrl = res.data.url || res.data.imageUrl || res.data; 
             if (typeof uploadedUrl === 'string') {
-                setFormData({ ...formData, imageUrl: uploadedUrl });
+                setFormData(prev => ({ ...prev, [field]: uploadedUrl }));
             }
         } catch (error) {
             console.error('Error uploading image:', error);
@@ -139,6 +140,7 @@ const AdminAds = () => {
             headline: ad.headline || '',
             description: ad.description || '',
             imageUrl: ad.imageUrl || '',
+            mobileImageUrl: ad.mobileImageUrl || '',
             features: ad.features ? ad.features.join(', ') : '',
             buttonText: ad.buttonText || 'View Offer',
             linkUrl: ad.linkUrl || '',
@@ -184,6 +186,7 @@ const AdminAds = () => {
             headline: '',
             description: '',
             imageUrl: '',
+        mobileImageUrl: '',
             features: '',
             buttonText: 'View Offer',
             linkUrl: '',
@@ -374,6 +377,51 @@ const AdminAds = () => {
                                     </div>
                                 </div>
 
+                                {formData.placement === 'navbar' && (
+                                    <div className="bg-blue-50/60 p-4 rounded-2xl border border-blue-200 space-y-3">
+                                        <div className="flex items-center justify-between">
+                                            <label className="block text-xs font-black text-slate-700 uppercase tracking-wider">
+                                                Mobile Banner Image (800 × 100 px)
+                                            </label>
+                                            <span className="text-[11px] font-bold text-[#0066FF]">Recommended: 800×100 px</span>
+                                        </div>
+                                        <div className="flex items-center gap-4">
+                                            {formData.mobileImageUrl ? (
+                                                <img src={formData.mobileImageUrl} alt="Mobile Preview" className="w-28 h-10 object-cover rounded-lg border border-slate-300" />
+                                            ) : (
+                                                <div className="w-28 h-10 bg-white rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-[10px] font-bold text-slate-400">
+                                                    No Mobile Img
+                                                </div>
+                                            )}
+                                            <div className="flex-1 flex flex-col sm:flex-row gap-2">
+                                                <input
+                                                    type="file"
+                                                    accept="image/*"
+                                                    id="ad-mobile-image-upload"
+                                                    className="hidden"
+                                                    onChange={(e) => handleImageUpload(e, 'mobileImageUrl')}
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => document.getElementById('ad-mobile-image-upload').click()}
+                                                    disabled={uploadingImage}
+                                                    className="shrink-0 bg-white hover:bg-slate-100 text-slate-700 px-4 py-2 rounded-xl text-xs font-bold border border-slate-300 transition-colors"
+                                                >
+                                                    {uploadingImage ? 'Uploading...' : 'Upload Mobile Image'}
+                                                </button>
+                                                <input
+                                                    type="text"
+                                                    name="mobileImageUrl"
+                                                    value={formData.mobileImageUrl}
+                                                    onChange={handleInputChange}
+                                                    className="w-full bg-white border border-slate-300 focus:border-[#0066FF] rounded-xl px-4 py-2 text-xs font-medium text-slate-800 outline-none transition-colors"
+                                                    placeholder="Or Paste Mobile Image URL..."
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div>
                                         <label className="block text-xs font-black text-slate-700 uppercase tracking-wider mb-1.5">Sponsor Name</label>
@@ -394,6 +442,7 @@ const AdminAds = () => {
                                             onChange={handleInputChange}
                                             className="w-full bg-white border border-slate-300 focus:border-[#0066FF] rounded-xl px-4 py-3 text-sm font-bold text-slate-800 outline-none transition-colors"
                                         >
+                                            <option value="navbar">Navbar Top Banner (Above Header)</option>
                                             <option value="top">Top Banner</option>
                                             <option value="inline">Inline (Between Enquiries)</option>
                                             <option value="sidebar">Sidebar (Right Column)</option>

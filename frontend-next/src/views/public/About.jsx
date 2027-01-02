@@ -28,7 +28,7 @@ export default function About() {
   });
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#eef5ff] via-[#f7faff] to-white text-slate-800 pt-28 pb-16">
+    <div className="min-h-screen bg-gradient-to-b from-[#eef5ff] via-[#f7faff] to-white text-slate-800 pt-10 pb-16">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
         {/* 1. Hero Section */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">

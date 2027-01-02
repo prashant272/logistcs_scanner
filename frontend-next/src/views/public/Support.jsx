@@ -30,7 +30,7 @@ const Support = () => {
 
     if (submitted) {
         return (
-            <div className="bg-slate-50 min-h-screen pt-32 pb-20 font-sans flex items-center justify-center px-6">
+            <div className="bg-slate-50 min-h-screen pt-10 pb-20 font-sans flex items-center justify-center px-6">
                 <div className="bg-white border border-slate-200 rounded-3xl p-12 text-center max-w-lg w-full shadow-2xl shadow-slate-200/50">
                     <div className="inline-flex items-center justify-center w-24 h-24 rounded-full bg-green-50 text-green-500 mb-8 shadow-inner">
                         <CheckCircle size={48} strokeWidth={2.5} />
@@ -51,7 +51,7 @@ const Support = () => {
     }
 
     return (
-        <div className="bg-slate-50 min-h-screen pt-28 pb-20 font-sans">
+        <div className="bg-slate-50 min-h-screen pt-10 pb-20 font-sans">
             <div className="container mx-auto px-6 max-w-3xl">
                 {/* Header */}
                 <div className="text-center mb-12 space-y-4">

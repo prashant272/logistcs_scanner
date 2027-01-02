@@ -67,7 +67,7 @@ const PartnerCreditProgram = () => {
     return (
         <div className="font-sans text-slate-800 bg-white">
             {/* HERO SECTION */}
-            <div className="relative pt-24 pb-16 lg:pt-32 lg:pb-24 overflow-hidden bg-white flex items-center min-h-[600px]">
+            <div className="relative pt-10 pb-16 lg:pt-10 lg:pb-24 overflow-hidden bg-white flex items-center min-h-[600px]">
                 <div className="absolute inset-0 z-0">
                     <img src="/hero-credit-bg.png" alt="Logistics Background" className="w-full h-full object-cover object-[center_right]" />
                     {/* Gradient fade from left (white) to right (transparent) */}

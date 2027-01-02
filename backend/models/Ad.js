@@ -6,6 +6,7 @@ const adSchema = new mongoose.Schema({
     headline: { type: String, required: true }, // 'Move More. Spend Less.'
     description: { type: String }, // 'Get competitive freight rates with verified logistics partners.'
     imageUrl: { type: String }, // Optional if it's text-only or left-side image
+    mobileImageUrl: { type: String, default: '' }, // Optional mobile banner for navbar placement
     features: [{ type: String }], // Array of tags/bullets e.g., ['Priority rates', 'Pan-India network']
     buttonText: { type: String, default: 'View Offer' },
     linkUrl: { type: String, default: '' },

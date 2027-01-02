@@ -153,7 +153,7 @@ const QuickPlanCheckout = () => {
   const totalAmount = basePrice + gstAmount;
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-blue-50/40 pt-28 pb-16 px-4">
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-blue-50/40 pt-10 pb-16 px-4">
       <div className="max-w-2xl mx-auto">
         <div className="bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden">
           {/* Header Banner */}

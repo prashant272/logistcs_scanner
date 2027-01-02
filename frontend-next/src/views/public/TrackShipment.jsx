@@ -124,7 +124,7 @@ const TrackShipment = () => {
     };
 
     return (
-        <div className="bg-dark-900 min-h-screen pt-24 pb-20 text-white">
+        <div className="bg-dark-900 min-h-screen pt-10 pb-20 text-white">
             {/* Hero */}
             <div className="relative overflow-hidden">
                 <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1537704703424-e89d1fa7c3c4?ixlib=rb-4.0.3&auto=format&fit=crop&w=2070&q=80')] bg-cover bg-center opacity-10" />

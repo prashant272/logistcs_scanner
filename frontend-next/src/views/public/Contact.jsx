@@ -81,7 +81,7 @@ const Contact = () => {
     return (
         <div className="bg-slate-50 min-h-screen font-sans text-slate-800">
             {/* Header Section */}
-            <div className="bg-white pt-24 pb-16 md:pt-32 md:pb-24 px-6 border-b border-slate-200">
+            <div className="bg-white pt-10 pb-16 md:pt-10 md:pb-24 px-6 border-b border-slate-200">
                 <div className="container mx-auto max-w-5xl text-center">
                     <span className="text-blue-600 font-bold uppercase tracking-[0.2em] text-sm mb-4 block">
                         Get In Touch

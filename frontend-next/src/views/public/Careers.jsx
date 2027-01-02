@@ -70,7 +70,7 @@ export default function Careers() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#eef5ff] via-[#f6f9ff] to-white pt-28 pb-16 px-4 sm:px-6 lg:px-8 text-slate-800">
+    <div className="min-h-screen bg-gradient-to-b from-[#eef5ff] via-[#f6f9ff] to-white pt-10 pb-16 px-4 sm:px-6 lg:px-8 text-slate-800">
       <div className="max-w-5xl mx-auto space-y-10">
         {/* Hero Section */}
         <div className="space-y-5">

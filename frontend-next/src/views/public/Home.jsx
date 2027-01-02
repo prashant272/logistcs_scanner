@@ -1,6 +1,5 @@
 'use client';
 import React from 'react';
-import Navbar from '../../components/common/Navbar';
 import Hero from '../../components/public/Hero';
 import SearchPrice from '../../components/public/SearchPrice';
 import OurNetwork from '../../components/public/OurNetwork';
@@ -22,7 +21,7 @@ const Home = () => {
 
     return (
         <div className="bg-dark-900 min-h-screen selection:bg-gold selection:text-black">
-            <Navbar />
+            
             <Hero />
             <SearchPrice />
             <OurNetwork />

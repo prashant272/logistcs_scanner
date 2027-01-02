@@ -331,7 +331,7 @@ const DelhiveryCalculator = ({ isDashboard = false }) => {
     };
 
     return (
-        <div className={`min-h-screen bg-white font-sans text-gray-800 ${!isDashboard ? 'pt-24 pb-12' : ''}`}>
+        <div className={`min-h-screen bg-white font-sans text-gray-800 ${!isDashboard ? 'pt-10 pb-12' : ''}`}>
             {!isDashboard && <Navbar />}
             
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8">
