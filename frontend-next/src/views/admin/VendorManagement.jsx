@@ -596,9 +596,14 @@ const VendorManagement = () => {
     setEditingVendor(true);
     try {
       const token = sessionStorage.getItem('adminToken');
+      const payload = {
+        ...editFormData,
+        createdAt: editFormData.createdAt ? new Date(editFormData.createdAt).toISOString() : '',
+        approvedAt: editFormData.approvedAt ? new Date(editFormData.approvedAt).toISOString() : '',
+      };
       await axios.put(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/admin/vendors/${editVendorId}`,
-        editFormData,
+        payload,
         { headers: { Authorization: `Bearer ${token}` } }
       );
       setShowEditModal(false);
