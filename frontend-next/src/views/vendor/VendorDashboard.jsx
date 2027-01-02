@@ -9,6 +9,7 @@ import PreApprovedPopup from '../../components/vendor/PreApprovedPopup';
 import FreeVendorRMPopup from '../../components/vendor/FreeVendorRMPopup';
 import FollowupTracker from '../../components/vendor/crm/FollowupTracker';
 import AdBanner from '../../components/shared/AdBanner';
+import NavbarAdBanner from '../../components/shared/NavbarAdBanner';
 import LogisticsChatbot from '../../components/chatbot/LogisticsChatbot';
 
 const VendorDashboard = ({ children }) => {
@@ -51,6 +52,7 @@ const VendorDashboard = ({ children }) => {
             <div className={`flex-1 flex flex-col min-w-0 h-screen overflow-hidden transition-all duration-300 ${isSidebarOpen ? 'md:pl-64' : 'md:pl-20'}`}>
                 
                 {/* Header Component */}
+                <NavbarAdBanner section="vendor" />
                 <VendorHeader 
                     isSidebarOpen={isSidebarOpen} 
                     setSidebarOpen={setSidebarOpen} 

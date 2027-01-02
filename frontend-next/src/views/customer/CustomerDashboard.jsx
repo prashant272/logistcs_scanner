@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import CustomerSidebar from '../../components/customer/CustomerSidebar';
 import CustomerHeader from '../../components/customer/CustomerHeader';
 import AdBanner from '../../components/shared/AdBanner';
+import NavbarAdBanner from '../../components/shared/NavbarAdBanner';
 
 const CustomerDashboard = ({ children }) => {
     const { user, logout } = useAuth();
@@ -42,6 +43,7 @@ const CustomerDashboard = ({ children }) => {
             <div className={`flex-1 flex flex-col min-w-0 h-screen overflow-hidden transition-all duration-300 ${isSidebarOpen ? 'md:pl-64' : 'md:pl-20'}`}>
                 
                 {/* Customer Header Component */}
+                <NavbarAdBanner section="customer" />
                 <CustomerHeader 
                     isSidebarOpen={isSidebarOpen} 
                     setSidebarOpen={setSidebarOpen} 

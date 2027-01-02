@@ -522,7 +522,7 @@ const AdminAds = () => {
                                             className="w-full bg-white border border-slate-300 focus:border-[#0066FF] rounded-xl px-4 py-3 text-sm font-bold text-slate-800 outline-none transition-colors"
                                         >
                                             <optgroup label="Vendor Panel">
-                                                <option value="both">Vendor: Direct & B2B Enquiries</option>
+                                                <option value="both">All Panels (Public, Vendor &amp; Customer)</option>
                                                 <option value="direct_enquiry">Vendor: Direct Enquiries Only</option>
                                                 <option value="b2b_enquiry">Vendor: B2B Enquiries Only</option>
                                             </optgroup>
